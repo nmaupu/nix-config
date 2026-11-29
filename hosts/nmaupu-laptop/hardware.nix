@@ -1,5 +1,5 @@
 # ThinkPad X1 Carbon Gen 13 (21NSCTO1WW), Intel Core Ultra 7 258V (Lunar Lake),
-# Arc 140V iGPU, Intel BE200 Wi-Fi 7, 32GB RAM, 1TB NVMe.
+# Arc 140V iGPU, Intel BE200 Wi-Fi 7, 32GB RAM, 1TB NVMe (upgraded to Samsung SSD 9100 Pro, NVMe 2.0 PCIe 5.0x4 2To)
 #
 # Filesystems, LUKS and LVM are declared in ./disko.nix (single source of
 # truth for the disk layout); disko generates fileSystems / swapDevices /
