@@ -1,4 +1,5 @@
-# Equivalent of (nmaupu home-services base): everyday packages + qwerty-fr layout.
+# Equivalent of (nmaupu home-services base): everyday packages.
+# (qwerty-fr layout: services.xserver.xkb in modules/nixos/desktop.nix)
 { pkgs, config, ... }:
 
 {
@@ -49,11 +50,7 @@
   programs.nix-index.enable = true;
   programs.nix-index-database.comma.enable = true;
 
-  # ~/.config/xkb/qwertyfr.xkb is loaded from ~/.xsession with
-  #   xkbcomp -I$XDG_CONFIG_HOME/xkb $XDG_CONFIG_HOME/xkb/qwertyfr.xkb $DISPLAY
   xdg.configFile = {
-    "xkb/symbols/qwerty-fr".source = "${pkgs.qwerty-fr}/share/X11/xkb/symbols/us_qwerty-fr";
-    "xkb/qwertyfr.xkb".source = ../../files/xkb/qwertyfr.xkb;
     "nvim/init.vim".source = ../../files/nvim/init.vim;
   };
 

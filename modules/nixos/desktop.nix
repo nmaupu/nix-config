@@ -1,14 +1,42 @@
 # X11 + SDDM + xmonad, fonts, keyboard, screen locking.
 { pkgs, lib, ... }:
 
+let
+  # qwerty-fr symbols + a `default` section adding Shift+Escape = ~ on <ESC>
+  # and on <CAPS> (CapsLock acts as Escape, replaces the caps:escape option
+  # which would otherwise override <CAPS> after us).
+  # Replaces the old xkbcomp + setxkbmap + xmodmap calls in ~/.xsession.
+  qwertyFrSymbols = pkgs.runCommand "qwerty-fr-symbols" { } ''
+    cat ${pkgs.qwerty-fr}/share/X11/xkb/symbols/us_qwerty-fr > $out
+    cat >> $out <<'EOF'
+
+    default partial alphanumeric_keys
+    xkb_symbols "nmaupu" {
+        include "qwerty-fr(qwerty-fr)"
+        key <ESC>  { type[Group1] = "TWO_LEVEL", [ Escape, asciitilde ] };
+        key <CAPS> { type[Group1] = "TWO_LEVEL", [ Escape, asciitilde ] };
+    };
+    EOF
+  '';
+in
 {
   services.xserver = {
     enable = true;
 
+    # Server-level keymap: applied to every keyboard, including ones hot-plugged
+    # later (e.g. via the monitor's USB hub when switching its input source).
     xkb = {
-      layout = "us";
-      variant = "altgr-intl";
+      layout = "qwerty-fr";
+      variant = "";
       model = "thinkpad";
+      extraLayouts.qwerty-fr = {
+        description = "US keyboard with french symbols - AltGr combination";
+        languages = [
+          "eng"
+          "fra"
+        ];
+        symbolsFile = qwertyFrSymbols;
+      };
     };
 
     # xmonad installed system-wide so `xmonad --recompile` (mod+q) finds ghc and

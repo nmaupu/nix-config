@@ -94,12 +94,8 @@
           XSECURELOCK_SHOW_DATETIME=1 \
           xss-lock -n "${pkgs.xsecurelock}/libexec/xsecurelock/dimmer" -l -- xsecurelock &
 
-      # Set keyboard map (no space after -I or it won't load)
-      xkbcomp -I$XDG_CONFIG_HOME/xkb $XDG_CONFIG_HOME/xkb/qwertyfr.xkb "$DISPLAY"
-      # Caps lock = Escape (setting it AFTER loading keyboard)
-      setxkbmap -option caps:escape
-      # Remap shift+esc to ~
-      xmodmap -e 'keysym Escape = Escape asciitilde Escape'
+      # Keyboard layout (qwerty-fr, CapsLock = Escape, Shift+Escape = ~) is set
+      # at the X server level: services.xserver.xkb in modules/nixos/desktop.nix
     '';
   };
 
