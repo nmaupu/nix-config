@@ -13,8 +13,8 @@ stdenvNoCC.mkDerivation {
   src = fetchFromGitHub {
     owner = "nmaupu";
     repo = "polybar-themes";
-    rev = "058cfb5d2ee3f5be54410bff5648eba65d615cf9";
-    hash = "sha256-PhqWVflkZlv7I5VLynNGKDQOWZ1tZ5InLLZbLUzf5E0=";
+    rev = "9dcfdbe9291c76f5b954a338bc48dd57863fa142";
+    hash = "sha256-v/wzJIfOz5hg+it3nfH/QPnAgxgLe5SMofOmqmU0Xek=";
   };
 
   dontBuild = true;

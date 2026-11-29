@@ -45,7 +45,13 @@
     "picom/picom.conf".source = ../../files/picom/picom.conf;
     "flameshot/flameshot.ini".source = ../../files/flameshot/flameshot.ini;
     # xmonad.hs: spawnOnce "$HOME/.config/polybar/launch.sh --forest"
-    "polybar".source = pkgs.polybar-themes;
+    "polybar" = {
+      source = pkgs.polybar-themes;
+      # Store files are immutable: polybar's -r (inotify) never fires on switch
+      onChange = ''
+        ${pkgs.procps}/bin/pkill -USR1 -x polybar || true
+      '';
+    };
   };
 
   # ~/.xsession (Guix: files/xsession/.xsession), run by the "home-manager"
