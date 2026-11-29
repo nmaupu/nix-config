@@ -123,7 +123,7 @@ see [docs/MIGRATION.md](docs/MIGRATION.md).
    doom-emacs
    # tmux plugins: prefix + I
    # krew plugins: ~/.krew (manual, as before)
-   # private files not managed here: ~/.gitconfig-pro, ~/.zshrc.d/*, ~/.kube/conf.d/*, ~/.config/nix/netrc
+   # private files not managed here: ~/.gitconfig-pro, ~/.zshrc.d/*, ~/.kube/conf.d/*
    ```
 
 ## Notes
