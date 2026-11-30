@@ -28,6 +28,7 @@
     qutebrowser
     ripgrep
     fd
+    rclone
     rsync
     recutils
     slack
