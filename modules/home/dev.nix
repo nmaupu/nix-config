@@ -24,6 +24,7 @@ in
     proxychains-ng
     tfenv
     android-studio
+    android-tools
     ollama
   ];
 
