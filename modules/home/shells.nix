@@ -8,6 +8,32 @@
 
 let
   zshDir = "${config.xdg.configHome}/zsh";
+  nys = lib.getExe config.programs.nix-your-shell.package;
+
+  # nix-your-shell wrappers. Pure shells (nix-shell --pure, nix develop/shell
+  # -i|--ignore-environment) stay in bash: a pure env lacks zsh and the tools
+  # zshrc relies on, and NixOS' /etc/zshenv would reset PATH anyway.
+  nixYourShellInit = ''
+    nix-shell() {
+      local a
+      for a in "$@"; do
+        [[ $a == -- ]] && break
+        [[ $a == --pure ]] && { command nix-shell "$@"; return; }
+      done
+      ${nys} zsh nix-shell -- "$@"
+    }
+
+    nix() {
+      local a
+      if [[ $1 == (develop|shell) ]]; then
+        for a in "''${@:2}"; do
+          [[ $a == -- ]] && break
+          [[ $a == (-i|--ignore-environment) ]] && { command nix "$@"; return; }
+        done
+      fi
+      ${nys} zsh nix -- "$@"
+    }
+  '';
 in
 {
   home.packages = with pkgs; [
@@ -60,7 +86,10 @@ in
       saveNoDups = true;
     };
 
-    initContent = builtins.readFile ../../files/zsh/zshrc;
+    initContent = lib.mkMerge [
+      (builtins.readFile ../../files/zsh/zshrc)
+      nixYourShellInit
+    ];
 
     # Guix zprofile (PATH and exports are handled by home.sessionPath/Variables)
     profileExtra = ''
@@ -78,6 +107,12 @@ in
         lib.splitString "\n" (builtins.readFile ../../files/zsh/zsh_plugins.txt)
       )
     );
+  };
+
+  # Keep zsh inside `nix-shell` / `nix develop` (zsh wrappers: see nixYourShellInit)
+  programs.nix-your-shell = {
+    enable = true;
+    enableZshIntegration = false;
   };
 
   programs.bash = {
