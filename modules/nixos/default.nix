@@ -6,5 +6,6 @@
     ./services.nix
     ./virtualisation.nix
     ./onepassword.nix
+    ./netdata.nix
   ];
 }
