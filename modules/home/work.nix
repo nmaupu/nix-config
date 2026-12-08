@@ -22,7 +22,6 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = with pkgs; [
       gcloud
-      talosctl
       vault
       terragrunt
       git-secret
@@ -30,10 +29,7 @@ in
       sops
       docker-compose
       argocd
-      argonaut
       temporal-cli
-      code-cursor
-      postman
       kubectl-view-allocations
     ];
 
