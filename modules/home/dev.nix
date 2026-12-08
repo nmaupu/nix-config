@@ -8,24 +8,25 @@ let
 in
 {
   home.packages = with pkgs; [
-    gcc
-    gnumake
-    cmake
-    pkg-config
-    binutils
-    cargo
-    rustc
-    go-jsonnet
-    protobuf
-    pre-commit
-    openjdk
-    gnupg
-    pinentry-rofi
-    proxychains-ng
-    tfenv
     android-studio
     android-tools
+    binutils
+    cargo
+    cmake
+    devenv
+    gcc
+    gnumake
+    gnupg
+    go-jsonnet
     ollama
+    openjdk
+    pinentry-rofi
+    pkg-config
+    pre-commit
+    protobuf
+    proxychains-ng
+    rustc
+    tfenv
   ];
 
   home.sessionVariables = {
