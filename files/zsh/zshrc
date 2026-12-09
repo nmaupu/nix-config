@@ -110,13 +110,6 @@ kns() {
   kubectl config set-context $(kubectl config current-context) --namespace="${new_ns}"
 }
 
-# Custom and private configs
-if [ -d "${ZDOTDIR:-$HOME}/.zshrc.d" ]; then
-  find "${ZDOTDIR:-$HOME}/.zshrc.d" -type f | while read -r file; do
-    source "${file}"
-  done
-fi
-
 # kube configs
 # Rebuilt from scratch (not appended to the inherited value) so nested shells
 # don't accumulate duplicates or keep files that have since been deleted:
@@ -133,6 +126,15 @@ ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=10'
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 POWERLEVEL9K_DISABLE_CONFIGURATION_WIZARD=true
 [[ ! -f "${ZDOTDIR:-$HOME}/.p10k.zsh" ]] || . "${ZDOTDIR:-$HOME}/.p10k.zsh"
+
+# Custom and private configs, not managed here.
+# Sourced after ~/.p10k.zsh so they can override anything, p10k settings included
+# (p10k reads them at the first prompt, e.g. POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS+=(...)).
+if [ -d "${ZDOTDIR:-$HOME}/.zshrc.d" ]; then
+  find "${ZDOTDIR:-$HOME}/.zshrc.d" -type f | while read -r file; do
+    source "${file}"
+  done
+fi
 
 # gcloud shell integration and other work-only bits are appended by
 # modules/home/work.nix when nmaupu.work.enable = true.
