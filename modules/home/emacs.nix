@@ -9,22 +9,23 @@ let
 in
 {
   home.packages = with pkgs; [
+    # doom deps
+    alejandra # nix formatter
+    cmake
+    delve
     emacsPkg
+    fd
+    gnumake
+    golangci-lint
+    gomodifytags
+    gopls
+    jansson
+    libtool
+    ripgrep
+    sbcl
     shellcheck
     shfmt
-    gopls
-    delve
-    gomodifytags
-    golangci-lint
     terraform-ls
-    sbcl
-    jansson
-    # doom deps
-    ripgrep
-    fd
-    cmake
-    gnumake
-    libtool
   ];
 
   services.emacs = {
