@@ -4,9 +4,7 @@
   config,
   lib,
   ...
-}:
-
-let
+}: let
   zshDir = "${config.xdg.configHome}/zsh";
   nys = lib.getExe config.programs.nix-your-shell.package;
 
@@ -34,8 +32,7 @@ let
       ${nys} zsh nix -- "$@"
     }
   '';
-in
-{
+in {
   home.packages = with pkgs; [
     zsh
     bash
@@ -89,6 +86,8 @@ in
     initContent = lib.mkMerge [
       (builtins.readFile ../../files/zsh/zshrc)
       nixYourShellInit
+      # Unregister some useless aliases created by common-aliases
+      (lib.mkAfter "unalias help 2>/dev/null")
     ];
 
     # Guix zprofile (PATH and exports are handled by home.sessionPath/Variables)
