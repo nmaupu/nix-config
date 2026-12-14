@@ -4,33 +4,30 @@
   lib,
   config,
   ...
-}:
-
-let
+}: let
   cfg = config.nmaupu.work;
   gcloud = pkgs.google-cloud-sdk.withExtraComponents (
-    with pkgs.google-cloud-sdk.components;
-    [
+    with pkgs.google-cloud-sdk.components; [
       gke-gcloud-auth-plugin
       minikube
     ]
   );
-in
-{
+in {
   options.nmaupu.work.enable = lib.mkEnableOption "work tools (gcloud, argocd, vault, ...)";
 
   config = lib.mkIf cfg.enable {
     home.packages = with pkgs; [
-      gcloud
-      vault
-      terragrunt
-      git-secret
-      skaffold
-      sops
-      docker-compose
       argocd
-      temporal-cli
+      docker-compose
+      gcloud
+      git-secret
       kubectl-view-allocations
+      skaffold
+      skopeo
+      sops
+      temporal-cli
+      terragrunt
+      vault
     ];
 
     # No gcloud path/completion.zsh.inc sourcing needed (Guix zshrc did it):

@@ -1,7 +1,5 @@
 # Docker (data on the dedicated /var/lib/docker LV) and libvirt/qemu.
-{ pkgs, ... }:
-
-{
+{pkgs, ...}: {
   virtualisation = {
     docker = {
       enable = true;
@@ -27,7 +25,6 @@
   programs.virt-manager.enable = true;
 
   environment.systemPackages = with pkgs; [
-    docker-compose
     qemu
   ];
 }
