@@ -26,73 +26,71 @@
     };
 
     llm-agents.url = "github:numtide/llm-agents.nix";
+
+    workmux.url = "github:raine/workmux";
   };
 
-  outputs =
-    {
-      self,
-      nixpkgs,
-      home-manager,
-      disko,
-      nixos-hardware,
-      ...
-    }@inputs:
-    let
-      system = "x86_64-linux";
-      overlays = [ (import ./pkgs) ];
+  outputs = {
+    self,
+    nixpkgs,
+    home-manager,
+    disko,
+    nixos-hardware,
+    workmux,
+    ...
+  } @ inputs: let
+    system = "x86_64-linux";
+    overlays = [(import ./pkgs)];
 
-      mkHost =
-        hostname:
-        nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = { inherit inputs; };
-          modules = [
-            { nixpkgs.overlays = overlays; }
-            disko.nixosModules.disko
-            ./hosts/${hostname}
-          ];
-        };
-    in
-    {
-      nixosConfigurations = {
-        nmaupu-laptop = mkHost "nmaupu-laptop";
-      };
-
-      # User config, applied on its own with `update-home` (not part of the
-      # NixOS system: no home-manager NixOS module).
-      homeConfigurations."nmaupu@nmaupu-laptop" = home-manager.lib.homeManagerConfiguration {
-        pkgs = import nixpkgs {
-          inherit system overlays;
-          config.allowUnfree = true;
-        };
-        extraSpecialArgs = { inherit inputs; };
+    mkHost = hostname:
+      nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = {inherit inputs;};
         modules = [
-          inputs.nix-index-database.homeModules.nix-index
-          ./modules/home
-          { nmaupu.work.enable = true; }
+          {nixpkgs.overlays = overlays;}
+          disko.nixosModules.disko
+          ./hosts/${hostname}
         ];
       };
-
-      # Expose custom packages: `nix build .#polybar-themes`
-      packages.${system} =
-        let
-          pkgs = import nixpkgs {
-            inherit system overlays;
-            config.allowUnfree = true;
-          };
-        in
-        {
-          inherit (pkgs)
-            polybar-themes
-            polybar-themes-fonts
-            goenv
-            keep-presence
-            tmux-tpm
-            pi-extensions
-            anthropic-skills
-            ;
-        };
-
-      formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt;
+  in {
+    nixosConfigurations = {
+      nmaupu-laptop = mkHost "nmaupu-laptop";
     };
+
+    # User config, applied on its own with `update-home` (not part of the
+    # NixOS system: no home-manager NixOS module).
+    homeConfigurations."nmaupu@nmaupu-laptop" = home-manager.lib.homeManagerConfiguration {
+      pkgs = import nixpkgs {
+        inherit system overlays;
+        config.allowUnfree = true;
+      };
+      extraSpecialArgs = {inherit inputs;};
+      modules = [
+        inputs.nix-index-database.homeModules.nix-index
+        ./modules/home
+        {nmaupu.work.enable = true;}
+      ];
+    };
+
+    # Expose custom packages: `nix build .#polybar-themes`
+    packages.${system} = let
+      pkgs = import nixpkgs {
+        inherit system overlays;
+        config.allowUnfree = true;
+      };
+    in {
+      inherit
+        (pkgs)
+        polybar-themes
+        polybar-themes-fonts
+        goenv
+        keep-presence
+        tmux-tpm
+        pi-extensions
+        anthropic-skills
+        ;
+    };
+
+    formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt;
+  };
 }

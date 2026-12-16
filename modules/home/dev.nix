@@ -1,12 +1,14 @@
 # Dev tooling (non work-specific): toolchains, goenv/tfenv, gpg.
-{ pkgs, config, ... }:
-
-let
+{
+  inputs,
+  pkgs,
+  config,
+  ...
+}: let
   goenvRoot = ".local/goenv";
   goenvData = ".local/goenv-data";
   tfenvData = ".local/tfenv-data";
-in
-{
+in {
   home.packages = with pkgs; [
     android-studio
     android-tools
@@ -27,7 +29,10 @@ in
     proxychains-ng
     rustc
     tfenv
+    inputs.workmux.packages.${stdenv.hostPlatform.system}.default
   ];
+
+  xdg.configFile."workmux/config.yaml".source = ../../files/workmux/config.yaml;
 
   home.sessionVariables = {
     TFENV_CONFIG_DIR = "${config.home.homeDirectory}/${tfenvData}";

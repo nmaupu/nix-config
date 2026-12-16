@@ -74,6 +74,14 @@ _gen_fzf_default_opts() {
 _gen_fzf_default_opts
 source <(fzf --zsh)
 
+# Workmux - pick a Pi profile before creating a worktree.
+wma() {
+  local config profile
+  config=$(workmux config path) || return
+  profile=$(yq -r '.agents | keys | .[]' "$config" | fzf --prompt='Pi profile> ') || return
+  workmux add -a "$profile" "$@"
+}
+
 # Custom aliases
 alias test_term_colors="wget -O - https://raw.githubusercontent.com/robertknight/konsole/master/tests/color-spaces.pl | perl; \
   curl -s https://raw.githubusercontent.com/JohnMorales/dotfiles/master/colors/24-bit-color.sh | bash"
@@ -84,6 +92,7 @@ alias history="fc -il 1"
 alias emacs="$HOME/.local/bin/doom-emacs"
 alias doom="$HOME/.config/emacs/bin/doom"
 alias k="kubectl"
+alias wm="workmux"
 
 # Kubernetes - change context
 kcs() {

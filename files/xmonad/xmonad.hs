@@ -202,6 +202,7 @@ keyBindings lockCmd refState conf@(XConfig {XMonad.modMask = modMask}) =
   -- scratchpads
   addKeyBinding cModShift xK_t (namedScratchpadAction myScratchpads "htop") $
   addKeyBinding modMask xK_d (namedScratchpadAction myScratchpads "vimScratchpad") $
+  addKeyBinding modMask xK_a (namedScratchpadAction myScratchpads "workmuxDashboard") $
   -- hide useless windows (webex...)
   -- addKeyBinding modMask xK_backslash (withFocused hideWindow) $
   -- addKeyBinding cModShift xK_backslash (popOldestHiddenWindow) $
@@ -300,7 +301,8 @@ manageScratchCentered = customFloating (W.RationalRect l t w h)
 myScratchpads =
   [
     NS "htop" spawnHtop findHtop manageHtop,
-    NS "vimScratchpad" spawnVimScratchpad findVimScratchpad manageVimScratchpad
+    NS "vimScratchpad" spawnVimScratchpad findVimScratchpad manageVimScratchpad,
+    NS "workmuxDashboard" spawnWorkmuxDashboard findWorkmuxDashboard manageScratchCentered
   ]
   where
     -- htop
@@ -315,6 +317,9 @@ myScratchpads =
     spawnVimScratchpad = scratchTerminal ++ " --class vimScratchpad -e zsh -c 'nvim ~/.scratchpad'"
     findVimScratchpad = resource =? "vimScratchpad"
     manageVimScratchpad = manageScratchCentered
+    -- Workmux Agents is global; the Worktrees tab is scoped to one repository.
+    spawnWorkmuxDashboard = scratchTerminal ++ " --class workmuxDashboard -e workmux dashboard --tab agents"
+    findWorkmuxDashboard = resource =? "workmuxDashboard"
 
 -- Custom regex match on className, title or resource
 -- fmap is a function that applies another function to a value inside a context — that context is called a Functor.

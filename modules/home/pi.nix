@@ -2,6 +2,7 @@
 # extensions/agents/prompts/skills linked one by one so ~/.pi/agent stays
 # writable (settings, sessions, auth).
 {
+  inputs,
   pkgs,
   lib,
   config,
@@ -36,6 +37,7 @@ in
     ".pi/agent/mcp.json".source = ../../files/pi/mcp.json;
     ".pi/agent/extensions/plan-mode".source = share "extensions/plan-mode";
     ".pi/agent/extensions/subagent".source = share "extensions/subagent";
+    ".pi/agent/extensions/workmux-status.ts".source = "${inputs.workmux}/resources/pi/extensions/workmux-status.ts";
     ".pi/agent/skills/frontend-design".source = "${pkgs.anthropic-skills}/skills/frontend-design";
   }
   // lib.listToAttrs (

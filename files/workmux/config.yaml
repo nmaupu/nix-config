@@ -1,0 +1,43 @@
+nerdfont: true
+# The tmux theme renders @workmux_status without runtime format changes.
+status_format: false
+
+agent: pi
+panes:
+  # Bypass the zsh Doom wrapper, which ignores the worktree directory argument.
+  - command: command emacs -nw .
+    focus: true
+  - command: "<agent>"
+    split: vertical
+    percentage: 20
+
+agents:
+  opusfast:
+    type: pi
+    command: pi
+    args: ["--model", "anthropic/claude-opus-5-5", "--thinking", "low"]
+
+  opus:
+    type: pi
+    command: pi
+    args: ["--model", "anthropic/claude-opus-5-5", "--thinking", "high"]
+
+  opusdeep:
+    type: pi
+    command: pi
+    args: ["--model", "anthropic/claude-fable-5-2", "--thinking", "high"]
+
+  openai-fast:
+    type: pi
+    command: pi
+    args: ["--model", "openai/gpt-6-luna", "--thinking", "low"]
+
+  openai:
+    type: pi
+    command: pi
+    args: ["--model", "openai/gpt-6.2-sol", "--thinking", "high"]
+
+  openaideep:
+    type: pi
+    command: pi
+    args: ["--model", "openai/gpt-6.2-astra", "--thinking", "high"]
