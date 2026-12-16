@@ -28,5 +28,10 @@ if [ ! -d "$HOME/.config/doom" ] || [ ! -d "$HOME/.config/emacs" ]; then
 
 fi
 
+# Advertise RGB via terminfo so the daemon does not depend on COLORTERM.
+if [[ ${TERM:-} == tmux-256color ]]; then
+  export TERM=tmux-direct
+fi
+
 export LSP_USE_PLISTS="1"
 exec -- emacsclient -r -t -c -e "(+workspace:delete)"
