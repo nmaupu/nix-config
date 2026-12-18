@@ -5,7 +5,8 @@
 # display-message).
 #
 #   pr      push the branch and create the PR on GitHub, no prompt: title =
-#           first commit subject, body = subjects of the following commits
+#           first commit subject, body = subjects of the following commits;
+#           then open it in the browser and close the popup
 #   merge   merge the PR on GitHub, fast-forward the base branch of the main
 #           worktree, then remove worktree + branch + session
 #           (refused by GitHub if approvals/checks are missing: nothing removed)
@@ -89,10 +90,12 @@ case "$action" in
     # Pushing first + --head: gh does not ask where to push.
     # --title + --body (even empty): gh does not ask for them.
     git push -q -u origin HEAD || fail "git push failed"
-    gh pr create --base "$base" --head "$branch" --title "$title" --body "$body" ||
+    url="$(gh pr create --base "$base" --head "$branch" --title "$title" --body "$body")" ||
       fail "gh pr create failed"
-    ok "PR created"
-    pause
+    # Open it from the tmux server (this script's "open" action): a browser
+    # started here could be killed with the popup, which closes on exit.
+    tmux run-shell -b -c "$top" "$(printf '%q open' "$0")"
+    notify "PR created: $url"
     ;;
 
   merge)
