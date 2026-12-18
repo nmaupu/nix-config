@@ -4,6 +4,22 @@ status_format: false
 mode: session
 
 agent: pi
+
+# devenv's git-hooks installs the pre-commit hook in the shared git common dir
+# (so every worktree already has it), but the hook reads the gitignored
+# `.pre-commit-config.yaml` symlink from the worktree root, which only devenv
+# creates. Link the main checkout's copy so commits work without a
+# `devenv shell` bootstrap. Only when absent from the worktree (a tracked
+# config is left alone; `files.symlink` would clobber it) and present in the
+# main checkout (no-op for repos without pre-commit).
+# Projects defining their own post_create must include '<global>'.
+post_create:
+  - >-
+    f=.pre-commit-config.yaml;
+    main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)");
+    if [ ! -e "$f" ] && [ ! -L "$f" ] && [ -e "$main/$f" ];
+    then ln -s "$main/$f" "$f"; fi
+
 # One tmux session per worktree, one window per tool (rooted at the worktree).
 # `windows` requires session mode and is mutually exclusive with `panes`.
 windows:
@@ -18,8 +34,9 @@ windows:
       # command: workmux resolves agent injection per window and injects
       # <agent> into the first command-less pane of any window lacking an
       # agent pane. Commands are typed into the shell via send-keys, so
-      # `clear` leaves a normal shell.
-      - command: clear
+      # `clear` leaves a normal shell. In devenv repos, enter `devenv shell`
+      # (default, no --profile); exiting it drops back to the plain shell.
+      - command: clear; if [ -f devenv.nix ]; then devenv shell; fi
   - name: pi
     panes:
       # <agent> = profile from `workmux add -a <profile>` (see `wma`).
