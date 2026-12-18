@@ -52,9 +52,20 @@ let
 
       msg "Updating system" "$host"
       old="$(readlink -f /run/current-system)"
-      sudo nixos-rebuild "$action" --flake "$repo#$host" "$@"
+      # Don't let errexit kill the script silently: a switch can be mostly
+      # applied and still fail (e.g. an activation snippet), which would
+      # otherwise skip update-home without notice.
+      rc=0
+      sudo nixos-rebuild "$action" --flake "$repo#$host" "$@" || rc=$?
       if [ "$action" = switch ]; then
         nvd diff "$old" "$(readlink -f /run/current-system)" || true
+      fi
+      if [ "$rc" -ne 0 ]; then
+        printf '\033[1;31m%s\033[0m\n' "nixos-rebuild $action failed (exit $rc)" >&2
+        if [ "$home" = 1 ]; then
+          printf '\033[1;31m%s\033[0m\n' "Home NOT updated: fix the error above, then run update-home" >&2
+        fi
+        exit "$rc"
       fi
 
       # Extra arguments only go to nixos-rebuild
