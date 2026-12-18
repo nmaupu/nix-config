@@ -85,7 +85,6 @@
         polybar-themes-fonts
         goenv
         keep-presence
-        tmux-tpm
         pi-extensions
         anthropic-skills
         ;

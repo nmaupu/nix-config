@@ -108,7 +108,7 @@ What is left out (`migration/home-rsync-exclude.txt`):
 | `.guix-home`, `.guix-profile`, `.guix-extra-profiles`, `.config/guix`, `.cache/guix`, `.config/shepherd`, `.local/var/log`, `.bin`, `.config/alsa`, `.dotfiles` | Guix only (`.dotfiles` is on GitHub) |
 | `.local/share/guix-sandbox-home` (5.6G) | nonguix Android Studio sandbox; on NixOS it uses the real `~/.config` |
 | every symlink into `/gnu/store` or `~/.guix-*` (`.zshenv`, `.xsession`, `.config/xmonad/xmonad.hs`, `.gitconfig`, ...) | home-manager recreates them |
-| `.npm-global`, `.local/goenv`, `.tmux/plugins/tpm`, `.pi/agent/{mcp.json,extensions,agents,prompts,skills}`, `.pi-lens` | reinstalled / linked by home-manager |
+| `.npm-global`, `.local/goenv`, `.pi/agent/{mcp.json,extensions,agents,prompts,skills}`, `.pi-lens` | reinstalled / linked by home-manager |
 | `.var`, `.local/share/flatpak` (4G) | flatpak is not part of the NixOS config (pwvucontrol comes from nixpkgs) |
 | `.cache` (117G, 102G of bazel), `.npm`, `.xsession.{log,err}` (1.8G), `.local/share/Trash` (2.2G), `go/pkg/mod/cache` | regenerable |
 
@@ -206,7 +206,6 @@ Notes:
    git clone git@github.com:nmaupu/nix-config.git ~/work/perso/nix-config   # if not copied with home
    npm install -g @earendil-works/pi-coding-agent   # pi (~/.npmrc prefix is set by HM)
    doom-emacs                                        # or `doom sync` if .config/emacs was copied
-   # tmux: prefix + I  (tpm plugins)
    # kubectl krew: plugins in ~/.krew were copied, nothing to do
    sudo tailscale up
    ```

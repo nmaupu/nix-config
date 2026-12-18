@@ -1,12 +1,57 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 
+let
+  # Agent state, git state and PR of one session's worktree (top-right).
+  # gh is not pinned: the one on PATH carries the user's auth (keyring).
+  workmux-session-info = pkgs.writeShellApplication {
+    name = "tmux-workmux-session-info";
+    runtimeInputs = [
+      inputs.workmux.packages.${pkgs.stdenv.hostPlatform.system}.default
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    # jq programs are single-quoted on purpose ($vars are jq variables)
+    excludeShellChecks = [ "SC2016" ];
+    text = builtins.readFile ../../files/tmux/workmux-session-info.sh;
+  };
+
+  # prefix X menu actions: create/merge/open/copy PR, local merge, remove, close.
+  workmux-finish = pkgs.writeShellApplication {
+    name = "tmux-workmux-finish";
+    runtimeInputs = [
+      inputs.workmux.packages.${pkgs.stdenv.hostPlatform.system}.default
+      pkgs.git
+      pkgs.coreutils
+      pkgs.tmux
+      pkgs.xclip
+    ];
+    # jq programs (--jq) are single-quoted on purpose
+    excludeShellChecks = [ "SC2016" ];
+    text = builtins.readFile ../../files/tmux/workmux-finish.sh;
+  };
+
+  sysstat = "${pkgs.tmuxPlugins.sysstat}/share/tmux-plugins/sysstat";
+in
 {
   home.packages = [ pkgs.tmux ];
 
   home.file = {
     ".tmux.conf".source = ../../files/tmux/tmux.conf;
     ".tmux.theme.conf".source = ../../files/tmux/tmux.theme.conf;
-    # tpm installs the other plugins next to it (prefix + I), ~/.tmux/plugins stays writable
-    ".tmux/plugins/tpm".source = pkgs.tmux-tpm;
+    # Nix-provided plugins and helpers (no tpm), sourced at the end of .tmux.conf
+    ".tmux.nix.conf".text = ''
+      # q: shell-quotes the name (workmux names start with an icon + space)
+      set -g @wg_workmux_session "#(${workmux-session-info}/bin/tmux-workmux-session-info #{q:session_name})"
+      # Used by the prefix X menu (tmux.conf)
+      set -g @workmux_finish "${workmux-finish}/bin/tmux-workmux-finish"
+      # sysstat widgets as options, used with #{E:@sysstat_*} in the theme.
+      # The plugin only interpolates status-left/right placeholders, and the
+      # widgets live in status-format[1]: call its scripts directly.
+      set -g @sysstat_cpu "#(${sysstat}/scripts/cpu.sh)"
+      set -g @sysstat_mem "#(${sysstat}/scripts/mem.sh)"
+      set -g @sysstat_loadavg "#(${sysstat}/scripts/loadavg.sh)"
+      # Still loaded: sets @sysstat_cpu_tmp_dir, needed by cpu.sh
+      run-shell ${pkgs.tmuxPlugins.sysstat.rtp}
+    '';
   };
 }

@@ -26,10 +26,17 @@ let
     "git:github.com/obra/superpowers@v7.0.0"
   ];
 
+  # Settings forced into ~/.pi/agent/settings.json (deep-merged, these win).
+  # Keys not listed here are left to pi / `/settings`.
+  piSettings = {
+    tuiMode = "regular"; # "regular" | "fullscreen" (default)
+  };
+
   jqFilter = ''
     def id: (if type == "string" then . else .source end) | sub("@[^@/:]+$"; "");
     ($pkgs | map(id)) as $ids
     | .packages = ([(.packages // [])[] | select(id as $i | $ids | index($i) | not)] + $pkgs)
+    | . * $settings
   '';
 in
 {
@@ -60,12 +67,13 @@ in
     dir="${config.home.homeDirectory}/.pi/agent"
     file="$dir/settings.json"
     if [ -n "''${DRY_RUN:-}" ]; then
-      verboseEcho "Would merge pi packages into $file"
+      verboseEcho "Would merge pi packages and settings into $file"
     else
       mkdir -p "$dir"
       [ -f "$file" ] || echo '{}' > "$file"
       tmp="$file.hm-tmp"
       ${pkgs.jq}/bin/jq --argjson pkgs '${builtins.toJSON piPackages}' \
+        --argjson settings '${builtins.toJSON piSettings}' \
         '${jqFilter}' "$file" > "$tmp" && mv "$tmp" "$file"
     fi
   '';
