@@ -4,8 +4,10 @@
 # interactive actions, with run-shell for url/open (feedback via tmux
 # display-message).
 #
-#   pr      create the PR on GitHub (gh, interactive: push, title, body)
-#   merge   merge the PR on GitHub, then remove worktree + branch + session
+#   pr      push the branch and create the PR on GitHub, no prompt: title =
+#           first commit subject, body = subjects of the following commits
+#   merge   merge the PR on GitHub, fast-forward the base branch of the main
+#           worktree, then remove worktree + branch + session
 #           (refused by GitHub if approvals/checks are missing: nothing removed)
 #   url     copy the PR URL (tmux buffer + X clipboard)
 #   open    open the PR in the browser
@@ -17,7 +19,7 @@
 
 MERGE_METHOD="--squash" # --squash | --merge | --rebase
 
-red=$'\033[31m' green=$'\033[32m' bold=$'\033[1m' reset=$'\033[0m'
+red=$'\033[31m' green=$'\033[32m' yellow=$'\033[33m' bold=$'\033[1m' reset=$'\033[0m'
 
 pause() {
   printf '\n%s' "${1:-Press Enter to close}"
@@ -29,6 +31,7 @@ fail() {
   exit 1
 }
 ok() { printf '%s✓ %s%s\n' "$green" "$*" "$reset"; }
+warn() { printf '%s! %s%s\n' "$yellow" "$*" "$reset"; }
 confirm() {
   local answer
   printf '%s%s%s [y/N] ' "$bold" "$1" "$reset"
@@ -75,17 +78,29 @@ printf '%sworktree%s %s   %sbranch%s %s\n\n' "$bold" "$reset" "$wt" "$bold" "$re
 
 case "$action" in
   pr)
-    gh pr create || fail "gh pr create failed"
+    base="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)" ||
+      fail "Cannot get the default branch from GitHub"
+    git fetch -q origin "$base" || fail "Cannot fetch origin/$base"
+    mapfile -t commits < <(git log --reverse --no-merges --format=%s "origin/$base..HEAD")
+    [ "${#commits[@]}" -gt 0 ] || fail "No commits on $branch ahead of origin/$base"
+    title="${commits[0]}"
+    body=""
+    for c in "${commits[@]:1}"; do body+="- $c"$'\n'; done
+    # Pushing first + --head: gh does not ask where to push.
+    # --title + --body (even empty): gh does not ask for them.
+    git push -q -u origin HEAD || fail "git push failed"
+    gh pr create --base "$base" --head "$branch" --title "$title" --body "$body" ||
+      fail "gh pr create failed"
     ok "PR created"
     pause
     ;;
 
   merge)
     [ -z "$(git status --porcelain)" ] || fail "Uncommitted changes in $wt: commit or stash first"
-    pr="$(gh pr view --json number,state,headRefOid,url \
-      --jq '"\(.number)\t\(.state)\t\(.headRefOid)\t\(.url)"' 2>/dev/null)" ||
+    pr="$(gh pr view --json number,state,headRefOid,baseRefName,url \
+      --jq '"\(.number)\t\(.state)\t\(.headRefOid)\t\(.baseRefName)\t\(.url)"' 2>/dev/null)" ||
       fail "No PR for $branch: create it first (p)"
-    IFS=$'\t' read -r number state head url <<<"$pr"
+    IFS=$'\t' read -r number state head base url <<<"$pr"
     echo "PR #$number ($state) $url"
     # Removing the worktree deletes the local branch: refuse to lose commits
     # that are not in the PR. Being behind is fine (review suggestions
@@ -123,6 +138,24 @@ case "$action" in
     # PR is merged: deleting its branch on GitHub is just cleanup (the PR and
     # its commits stay). May already be gone (auto-delete of head branches).
     git push origin --delete "$branch" >/dev/null 2>&1 && ok "Remote branch deleted"
+    # Bring the merge into the main worktree's local base branch. Done before
+    # the removal, which kills this session (and the popup). Fast-forward
+    # only; a failure is just a warning: the PR is merged, cleanup goes on.
+    main="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+    if [ "$(git -C "$main" branch --show-current 2>/dev/null)" = "$base" ]; then
+      # Checked out: update the working tree too (keeps non-conflicting
+      # local changes, refuses otherwise).
+      update=(pull -q --ff-only origin "$base")
+    else
+      # Not checked out there: move the ref only (refused if not a fast-forward).
+      update=(fetch -q origin "$base:$base")
+    fi
+    if git -C "$main" "${update[@]}"; then
+      ok "$base updated in $main"
+    else
+      warn "Could not fast-forward $base in $main: update it by hand"
+      pause "Press Enter to remove $wt"
+    fi
     # Clean tree and HEAD == merged PR head were checked above
     workmux remove --force "$wt" || fail "workmux remove failed"
     ;;
