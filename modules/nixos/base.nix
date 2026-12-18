@@ -97,8 +97,11 @@
   ];
 
   # /bin/bash for scripts hardcoding it (Guix: extra-special-file "/bin/bash")
-  # NixOS already provides /bin/sh and /usr/bin/env.
+  # NixOS already provides /bin/sh and /usr/bin/env. /bin is a symlink to
+  # usr/bin, so target /usr/bin directly: an extra entry in a real /bin breaks
+  # the 'binsh' activation snippet (rmdir /.bin.tmp) on the /bin -> usr/bin
+  # migration.
   systemd.tmpfiles.rules = [
-    "L+ /bin/bash - - - - ${pkgs.bash}/bin/bash"
+    "L+ /usr/bin/bash - - - - ${pkgs.bash}/bin/bash"
   ];
 }
