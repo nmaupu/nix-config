@@ -8,6 +8,8 @@
 #   3. workmux add --pr with the $PROFILE Pi profile and a review prompt,
 #      or, if the PR already has a worktree, reopen it (no new prompt).
 #      Then switch to its session.
+#   4. tuicr: add a `tuicr` window (after emacs, term, pi) with the PR diff
+#      in tuicr, and focus it. Reopening reuses the window if still there.
 #
 # Esc cancels. Errors keep the popup open.
 # gh is not pinned: the one on PATH carries the user's auth (keyring).
@@ -143,5 +145,19 @@ fi
 session="$(tmux list-sessions -F '#{session_path}'$'\t''#{session_name}' \
   | awk -F'\t' -v p="$path" '!found && $1 == p { print $2; found = 1 }')"
 [ -n "$session" ] || fail "No tmux session found for $path"
+
+# --- 4. tuicr window ---------------------------------------------------------
+# Typed into a shell (like workmux pane commands): quitting tuicr leaves a
+# normal shell in the worktree instead of closing the window.
+tuicr_win="$(tmux list-windows -t "=$session" -F '#{window_id}'$'\t''#{window_name}' \
+  | awk -F'\t' '!found && $2 == "tuicr" { print $1; found = 1 }')"
+if [ -z "$tuicr_win" ]; then
+  # Trailing colon: next free index in the session, i.e. after pi.
+  tuicr_win="$(tmux new-window -d -P -F '#{window_id}' -t "=$session:" -n tuicr -c "$path")" ||
+    fail "Cannot create the tuicr window"
+  tmux send-keys -t "$tuicr_win" "tuicr pr --no-update-check $url" Enter
+fi
+tmux select-window -t "$tuicr_win"
+
 # Exact match (=name): workmux session names start with an icon + space.
 tmux switch-client -t "=$session"

@@ -47,7 +47,8 @@ let
   };
 
   # prefix X menu entry: pick a PR waiting for me (or paste its URL), check it
-  # out with workmux add --pr and a review prompt for Pi.
+  # out with workmux add --pr and a review prompt for Pi, plus a focused
+  # tuicr window showing the PR diff.
   # gh is not pinned: the one on PATH carries the user's auth (keyring).
   workmux-review = pkgs.writeShellApplication {
     name = "tmux-workmux-review";
