@@ -88,15 +88,20 @@ case "$action" in
     IFS=$'\t' read -r number state head url <<<"$pr"
     echo "PR #$number ($state) $url"
     # Removing the worktree deletes the local branch: refuse to lose commits
-    # that are not in the PR.
-    [ "$(git rev-parse HEAD)" = "$head" ] || fail "Local HEAD differs from the PR head: push first"
+    # that are not in the PR. Being behind is fine (review suggestions
+    # committed on GitHub, "Update branch"...). refs/pull/N/head survives the
+    # deletion of the branch on GitHub.
+    git fetch -q origin "refs/pull/$number/head" 2>/dev/null ||
+      fail "Cannot fetch the PR head from origin"
+    git merge-base --is-ancestor HEAD FETCH_HEAD ||
+      fail "Local commits are not in PR #$number: push them first"
 
     case "$state" in
       OPEN)
         confirm "Merge PR #$number ($MERGE_METHOD) and remove $wt?" || fail "Aborted"
         # Never --admin: GitHub then refuses the merge when approvals or
         # required checks are missing.
-        # --match-head-commit: merge exactly the commit checked above.
+        # --match-head-commit: merge exactly the PR head checked above.
         # No --delete-branch: gh would check out the default branch here,
         # which fails in a worktree. The remote branch is deleted below.
         gh pr merge "$number" "$MERGE_METHOD" --match-head-commit "$head" ||
