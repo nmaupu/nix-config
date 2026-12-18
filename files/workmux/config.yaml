@@ -1,15 +1,25 @@
 nerdfont: true
 # The tmux theme renders @workmux_status without runtime format changes.
 status_format: false
+mode: session
 
 agent: pi
-panes:
-  # Bypass the zsh Doom wrapper, which ignores the worktree directory argument.
-  - command: command emacs -nw .
-    focus: true
-  - command: "<agent>"
-    split: vertical
-    percentage: 20
+# One tmux session per worktree, one window per tool (rooted at the worktree).
+# `windows` requires session mode and is mutually exclusive with `panes`.
+windows:
+  - name: emacs
+    panes:
+      # Bypass the zsh Doom wrapper (it ignores the worktree dir argument).
+      - command: command emacs -nw .
+        focus: true
+  - name: term
+    panes:
+      # No command: plain interactive shell in the worktree root.
+      - {}
+  - name: pi
+    panes:
+      # <agent> = profile from `workmux add -a <profile>` (see `wma`).
+      - command: "<agent>"
 
 agents:
   opusfast:
