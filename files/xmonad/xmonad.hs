@@ -201,7 +201,8 @@ keyBindings lockCmd refState conf@(XConfig {XMonad.modMask = modMask}) =
   addKeyBinding cModShift xK_F4 (spawn screenshot) $
   -- scratchpads
   addKeyBinding cModShift xK_t (namedScratchpadAction myScratchpads "htop") $
-  addKeyBinding modMask xK_d (namedScratchpadAction myScratchpads "vimScratchpad") $
+  addKeyBinding modMask xK_d (namedScratchpadAction myScratchpads "todoOrg") $
+  addKeyBinding cModShift xK_d (namedScratchpadAction myScratchpads "vimScratchpad") $
   addKeyBinding modMask xK_a (namedScratchpadAction myScratchpads "workmuxDashboard") $
   -- hide useless windows (webex...)
   -- addKeyBinding modMask xK_backslash (withFocused hideWindow) $
@@ -302,6 +303,7 @@ myScratchpads =
   [
     NS "htop" spawnHtop findHtop manageHtop,
     NS "vimScratchpad" spawnVimScratchpad findVimScratchpad manageVimScratchpad,
+    NS "todoOrg" spawnTodoOrg findTodoOrg manageScratchCentered,
     NS "workmuxDashboard" spawnWorkmuxDashboard findWorkmuxDashboard manageScratchCentered
   ]
   where
@@ -317,6 +319,12 @@ myScratchpads =
     spawnVimScratchpad = scratchTerminal ++ " --class vimScratchpad -e zsh -c 'nvim ~/.scratchpad'"
     findVimScratchpad = resource =? "vimScratchpad"
     manageVimScratchpad = manageScratchCentered
+    -- TODO.org in a terminal emacsclient frame (uses the emacs daemon), cursor at end of file.
+    -- TERM=alacritty-direct advertises 24-bit colors to the daemon (it ignores the client's COLORTERM).
+    -- my/org-open-todo-full (doom config, misc/org-daily.el) bypasses the right-side popup rule.
+    spawnTodoOrg = scratchTerminal ++ " --class todoOrg -e env TERM=alacritty-direct emacsclient -t -e '" ++ todoOrgElisp ++ "'"
+    todoOrgElisp = "(progn (my/org-open-todo-full) (goto-char (point-max)))"
+    findTodoOrg = resource =? "todoOrg"
     -- Workmux Agents is global; the Worktrees tab is scoped to one repository.
     spawnWorkmuxDashboard = scratchTerminal ++ " --class workmuxDashboard -e workmux dashboard --tab agents"
     findWorkmuxDashboard = resource =? "workmuxDashboard"
