@@ -14,8 +14,12 @@ windows:
         focus: true
   - name: term
     panes:
-      # No command: plain interactive shell in the worktree root.
-      - {}
+      # Plain interactive shell in the worktree root. Needs an explicit
+      # command: workmux resolves agent injection per window and injects
+      # <agent> into the first command-less pane of any window lacking an
+      # agent pane. Commands are typed into the shell via send-keys, so
+      # `clear` leaves a normal shell.
+      - command: clear
   - name: pi
     panes:
       # <agent> = profile from `workmux add -a <profile>` (see `wma`).
