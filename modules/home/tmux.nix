@@ -30,6 +30,21 @@ let
     text = builtins.readFile ../../files/tmux/workmux-finish.sh;
   };
 
+  # prefix X menu entry: pick a repo + Pi profile, name it, workmux add.
+  workmux-new = pkgs.writeShellApplication {
+    name = "tmux-workmux-new";
+    runtimeInputs = [
+      inputs.workmux.packages.${pkgs.stdenv.hostPlatform.system}.default
+      pkgs.git
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.tmux
+      pkgs.fzf
+      pkgs.yq-go
+    ];
+    text = builtins.readFile ../../files/tmux/workmux-new.sh;
+  };
+
   sysstat = "${pkgs.tmuxPlugins.sysstat}/share/tmux-plugins/sysstat";
 in
 {
@@ -44,6 +59,7 @@ in
       set -g @wg_workmux_session "#(${workmux-session-info}/bin/tmux-workmux-session-info #{q:session_name})"
       # Used by the prefix X menu (tmux.conf)
       set -g @workmux_finish "${workmux-finish}/bin/tmux-workmux-finish"
+      set -g @workmux_new "${workmux-new}/bin/tmux-workmux-new"
       # sysstat widgets as options, used with #{E:@sysstat_*} in the theme.
       # The plugin only interpolates status-left/right placeholders, and the
       # widgets live in status-format[1]: call its scripts directly.
