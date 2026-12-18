@@ -1,5 +1,5 @@
 # Finish (or ship) the workmux worktree of the current pane.
-# Usage: tmux-workmux-finish <pr|merge|local|remove|close|url|open>
+# Usage: tmux-workmux-finish <pr|merge|approve|approve-merge|local|remove|close|url|open>
 # Run in the pane's directory from the prefix X menu: in a popup for the
 # interactive actions, with run-shell for url/open (feedback via tmux
 # display-message).
@@ -10,6 +10,12 @@
 #   merge   merge the PR on GitHub, fast-forward the base branch of the main
 #           worktree, then remove worktree + branch + session
 #           (refused by GitHub if approvals/checks are missing: nothing removed)
+#   approve approve the PR on GitHub (review worktrees, see prefix X R),
+#           keep the worktree
+#   approve-merge
+#           approve, then merge + remove like `merge`.
+#           Both ask before going on when the PR head is not the commit
+#           checked out here (PR updated since the review, local commits).
 #   url     copy the PR URL (tmux buffer + X clipboard)
 #   open    open the PR in the browser
 #   local   workmux merge: local merge into main, then cleanup
@@ -77,6 +83,27 @@ branch="$(git branch --show-current)"
 
 printf '%sworktree%s %s   %sbranch%s %s\n\n' "$bold" "$reset" "$wt" "$bold" "$reset" "$branch"
 
+# PR of the current branch: sets number, state, head, base, url.
+load_pr() {
+  local pr
+  pr="$(gh pr view --json number,state,headRefOid,baseRefName,url \
+    --jq '"\(.number)\t\(.state)\t\(.headRefOid)\t\(.baseRefName)\t\(.url)"' 2>/dev/null)" ||
+    fail "No PR for $branch: create it first (p)"
+  IFS=$'\t' read -r number state head base url <<<"$pr"
+  echo "PR #$number ($state) $url"
+}
+
+# Approving says "what I tested is good": warn when GitHub's PR head is not
+# the commit checked out here.
+check_tested_head() {
+  local local_head
+  local_head="$(git rev-parse HEAD)"
+  [ "$local_head" = "$head" ] && return 0
+  warn "PR head is ${head:0:12} but this worktree is at ${local_head:0:12}"
+  warn "(PR updated since the checkout, or local commits): you did not test what GitHub has"
+  confirm "Continue anyway?" || fail "Aborted"
+}
+
 case "$action" in
   pr)
     base="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)" ||
@@ -98,13 +125,18 @@ case "$action" in
     notify "PR created: $url"
     ;;
 
-  merge)
+  approve)
+    load_pr
+    [ "$state" = OPEN ] || fail "PR #$number is $state"
+    check_tested_head
+    confirm "Approve PR #$number?" || fail "Aborted"
+    gh pr review "$number" --approve || fail "Approval refused"
+    notify "PR #$number approved: $url"
+    ;;
+
+  merge | approve-merge)
     [ -z "$(git status --porcelain)" ] || fail "Uncommitted changes in $wt: commit or stash first"
-    pr="$(gh pr view --json number,state,headRefOid,baseRefName,url \
-      --jq '"\(.number)\t\(.state)\t\(.headRefOid)\t\(.baseRefName)\t\(.url)"' 2>/dev/null)" ||
-      fail "No PR for $branch: create it first (p)"
-    IFS=$'\t' read -r number state head base url <<<"$pr"
-    echo "PR #$number ($state) $url"
+    load_pr
     # Removing the worktree deletes the local branch: refuse to lose commits
     # that are not in the PR. Being behind is fine (review suggestions
     # committed on GitHub, "Update branch"...). refs/pull/N/head survives the
@@ -116,7 +148,14 @@ case "$action" in
 
     case "$state" in
       OPEN)
-        confirm "Merge PR #$number ($MERGE_METHOD) and remove $wt?" || fail "Aborted"
+        if [ "$action" = approve-merge ]; then
+          check_tested_head
+          confirm "Approve + merge PR #$number ($MERGE_METHOD) and remove $wt?" || fail "Aborted"
+          gh pr review "$number" --approve || fail "Approval refused: nothing merged nor removed"
+          ok "PR #$number approved"
+        else
+          confirm "Merge PR #$number ($MERGE_METHOD) and remove $wt?" || fail "Aborted"
+        fi
         # Never --admin: GitHub then refuses the merge when approvals or
         # required checks are missing.
         # --match-head-commit: merge exactly the PR head checked above.
@@ -166,5 +205,5 @@ case "$action" in
   local) workmux merge "$wt" || fail "workmux merge failed" ;;
   remove) workmux remove "$wt" || fail "workmux remove failed" ;;
   close) workmux close "$wt" || fail "workmux close failed" ;;
-  *) fail "Unknown action '$action' (pr|merge|local|remove|close|url|open)" ;;
+  *) fail "Unknown action '$action' (pr|merge|approve|approve-merge|local|remove|close|url|open)" ;;
 esac

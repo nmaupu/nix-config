@@ -15,7 +15,8 @@ let
     text = builtins.readFile ../../files/tmux/workmux-session-info.sh;
   };
 
-  # prefix X menu actions: create/merge/open/copy PR, local merge, remove, close.
+  # prefix X menu actions: create/merge/approve/open/copy PR, local merge,
+  # remove, close.
   workmux-finish = pkgs.writeShellApplication {
     name = "tmux-workmux-finish";
     runtimeInputs = [
@@ -45,6 +46,24 @@ let
     text = builtins.readFile ../../files/tmux/workmux-new.sh;
   };
 
+  # prefix X menu entry: pick a PR waiting for me (or paste its URL), check it
+  # out with workmux add --pr and a review prompt for Pi.
+  # gh is not pinned: the one on PATH carries the user's auth (keyring).
+  workmux-review = pkgs.writeShellApplication {
+    name = "tmux-workmux-review";
+    runtimeInputs = [
+      inputs.workmux.packages.${pkgs.stdenv.hostPlatform.system}.default
+      pkgs.git
+      pkgs.coreutils
+      pkgs.gnused
+      pkgs.gawk
+      pkgs.jq
+      pkgs.tmux
+      pkgs.fzf
+    ];
+    text = builtins.readFile ../../files/tmux/workmux-review.sh;
+  };
+
   sysstat = "${pkgs.tmuxPlugins.sysstat}/share/tmux-plugins/sysstat";
 in
 {
@@ -60,6 +79,7 @@ in
       # Used by the prefix X menu (tmux.conf)
       set -g @workmux_finish "${workmux-finish}/bin/tmux-workmux-finish"
       set -g @workmux_new "${workmux-new}/bin/tmux-workmux-new"
+      set -g @workmux_review "${workmux-review}/bin/tmux-workmux-review"
       # sysstat widgets as options, used with #{E:@sysstat_*} in the theme.
       # The plugin only interpolates status-left/right placeholders, and the
       # widgets live in status-format[1]: call its scripts directly.
