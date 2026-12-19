@@ -78,6 +78,10 @@
 
       mkdir -p ~/.logs
 
+      # Display hotplug (dock, ultrawide coming back from sleep): never stay
+      # without a screen. Logs to ~/.logs/switch-to-screen.log
+      "$HOME/.config/xmonad/scripts/switch-to-screen.sh" watch &
+
       ## systray programs
       pasystray &>~/.logs/pasystray.log &
       blueman-applet &>~/.logs/blueman-applet.log &
