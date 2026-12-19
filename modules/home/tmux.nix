@@ -1,6 +1,9 @@
 { pkgs, inputs, ... }:
 
 let
+  # Shared repo list (known_repos), prepended to the prefix X menu scripts.
+  withRepos = file: builtins.readFile ../../files/tmux/workmux-repos.sh + "\n" + builtins.readFile file;
+
   # Agent state, git state and PR of one session's worktree (top-right).
   # gh is not pinned: the one on PATH carries the user's auth (keyring).
   workmux-session-info = pkgs.writeShellApplication {
@@ -43,7 +46,23 @@ let
       pkgs.fzf
       pkgs.yq-go
     ];
-    text = builtins.readFile ../../files/tmux/workmux-new.sh;
+    text = withRepos ../../files/tmux/workmux-new.sh;
+  };
+
+  # prefix X menu entry: pick any worktree of the known repos (even without a
+  # tmux session) and workmux open -c it.
+  workmux-open = pkgs.writeShellApplication {
+    name = "tmux-workmux-open";
+    runtimeInputs = [
+      inputs.workmux.packages.${pkgs.stdenv.hostPlatform.system}.default
+      pkgs.git
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.gawk
+      pkgs.tmux
+      pkgs.fzf
+    ];
+    text = withRepos ../../files/tmux/workmux-open.sh;
   };
 
   # prefix X menu entry: pick a PR waiting for me (or paste its URL), check it
@@ -62,7 +81,7 @@ let
       pkgs.tmux
       pkgs.fzf
     ];
-    text = builtins.readFile ../../files/tmux/workmux-review.sh;
+    text = withRepos ../../files/tmux/workmux-review.sh;
   };
 
   sysstat = "${pkgs.tmuxPlugins.sysstat}/share/tmux-plugins/sysstat";
@@ -80,6 +99,7 @@ in
       # Used by the prefix X menu (tmux.conf)
       set -g @workmux_finish "${workmux-finish}/bin/tmux-workmux-finish"
       set -g @workmux_new "${workmux-new}/bin/tmux-workmux-new"
+      set -g @workmux_open "${workmux-open}/bin/tmux-workmux-open"
       set -g @workmux_review "${workmux-review}/bin/tmux-workmux-review"
       # sysstat widgets as options, used with #{E:@sysstat_*} in the theme.
       # The plugin only interpolates status-left/right placeholders, and the

@@ -1,8 +1,8 @@
 # Create a workmux worktree in a repo picked with fzf, then switch to it.
 # Usage: tmux-workmux-new (run in a popup from the prefix X menu)
 #
-#   1. repo:    git repos in ~/work/perso/* and ~/work/pro/bereal/*
-#               (bereal ones shown as bereal-<repo>, *__worktrees skipped)
+#   1. repo:    known_repos (workmux-repos.sh): ~/work/perso/*,
+#               ~/work/pro/bereal/* (as bereal-<repo>) and ~/.config/doom
 #   2. profile: Pi profile (agents of the workmux config, like `wma`)
 #   3. name:    worktree/branch name (empty = cancel)
 #   4. workmux add, based on the repo's default branch (origin/HEAD, else
@@ -16,20 +16,6 @@ fail() {
   printf '\n%s✗ %s%s\n\n%s' "$red" "$*" "$reset" 'Press Enter to close'
   read -r _ || true
   exit 1
-}
-
-# label<TAB>path, one line per git repo
-list_repos() {
-  local spec dir prefix repo
-  for spec in "$HOME/work/perso:" "$HOME/work/pro/bereal:bereal-"; do
-    dir="${spec%%:*}" prefix="${spec#*:}"
-    for repo in "$dir"/*/; do
-      repo="${repo%/}"
-      [[ "$repo" == *__worktrees ]] && continue
-      [ -e "$repo/.git" ] || continue
-      printf '%s%s\t%s\n' "$prefix" "${repo##*/}" "$repo"
-    done
-  done
 }
 
 # Default branch of a repo: origin/HEAD, else main or master.
@@ -50,7 +36,7 @@ default_branch() {
 }
 
 # --- 1. repo ---------------------------------------------------------------
-choice="$(list_repos | fzf --reverse --delimiter=$'\t' --with-nth=1 --prompt 'repo> ')" || exit 0
+choice="$(known_repos | fzf --reverse --delimiter=$'\t' --with-nth=1 --prompt 'repo> ')" || exit 0
 label="${choice%%$'\t'*}"
 repo="${choice#*$'\t'}"
 
