@@ -89,6 +89,26 @@ in
       set -g @sysstat_loadavg "#(${sysstat}/scripts/loadavg.sh)"
       # Still loaded: sets @sysstat_cpu_tmp_dir, needed by cpu.sh
       run-shell ${pkgs.tmuxPlugins.sysstat.rtp}
+
+      # Sessions survive a reboot: resurrect saves/restores sessions, windows,
+      # pane layouts, working dirs and pane contents (prefix C-s / prefix C-r);
+      # continuum saves every 15 min and restores when the tmux server starts.
+      set -g @resurrect-dir '~/.local/share/tmux/resurrect'
+      set -g @resurrect-capture-pane-contents 'on'
+      # Programs relaunched on restore, on top of the plugin defaults (vim,
+      # nvim, less, man, htop, ...). Matched against the saved `ps` command:
+      # - pi shows up as plain `pi` (flags lost): resume its latest session
+      # - emacs is saved with its /nix/store path (may be gc'ed): relaunch
+      #   from PATH, bypassing the zsh Doom wrapper, on the pane dir
+      #   (workmux worktree windows run `emacs -nw .`)
+      # - devenv shell (workmux `term` windows) as-is
+      set -g @resurrect-processes '"pi->pi --continue" "~/bin/emacs -nw->command emacs -nw ." "devenv shell"'
+      run-shell ${pkgs.tmuxPlugins.resurrect.rtp}
+      # After resurrect (reads its save/restore script paths). Autosave hooks
+      # into status-right (set by the theme, sourced before this file).
+      set -g @continuum-save-interval '15'
+      set -g @continuum-restore 'on'
+      run-shell ${pkgs.tmuxPlugins.continuum.rtp}
     '';
   };
 }
