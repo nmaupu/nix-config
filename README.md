@@ -121,7 +121,7 @@ see [docs/MIGRATION.md](docs/MIGRATION.md).
    npm install -g @earendil-works/pi-coding-agent
    # first run clones doom + config, ~5 min
    doom-emacs
-   # tmux plugins: prefix + I
+   # tmux plugins come from Nix (no tpm); sessions auto-restore after reboot
    # krew plugins: ~/.krew (manual, as before)
    # private files not managed here: ~/.gitconfig-pro, ~/.zshrc.d/*, ~/.kube/conf.d/*
    ```
