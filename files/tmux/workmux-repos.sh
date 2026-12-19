@@ -1,4 +1,5 @@
-# Shared by the prefix X menu scripts (prepended to them in tmux.nix).
+# Shared by the prefix X menu scripts and workmux-todo (prepended to them in
+# tmux.nix).
 #
 # known_repos: label<TAB>path, one line per known git repo (main checkouts):
 #   ~/work/perso/*        -> <repo>
@@ -19,4 +20,21 @@ known_repos() {
   if [ -e "$HOME/.config/doom/.git" ]; then
     printf '%s\t%s\n' doom "$HOME/.config/doom"
   fi
+}
+
+# Default branch of a repo: origin/HEAD, else main or master.
+default_branch() {
+  local ref b
+  if ref="$(git -C "$1" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)"; then
+    printf '%s\n' "${ref#origin/}"
+    return
+  fi
+  for b in main master; do
+    if git -C "$1" show-ref --verify --quiet "refs/heads/$b" \
+      || git -C "$1" show-ref --verify --quiet "refs/remotes/origin/$b"; then
+      printf '%s\n' "$b"
+      return
+    fi
+  done
+  return 1
 }

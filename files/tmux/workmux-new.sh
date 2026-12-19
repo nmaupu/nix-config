@@ -18,23 +18,6 @@ fail() {
   exit 1
 }
 
-# Default branch of a repo: origin/HEAD, else main or master.
-default_branch() {
-  local ref b
-  if ref="$(git -C "$1" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)"; then
-    printf '%s\n' "${ref#origin/}"
-    return
-  fi
-  for b in main master; do
-    if git -C "$1" show-ref --verify --quiet "refs/heads/$b" \
-      || git -C "$1" show-ref --verify --quiet "refs/remotes/origin/$b"; then
-      printf '%s\n' "$b"
-      return
-    fi
-  done
-  return 1
-}
-
 # --- 1. repo ---------------------------------------------------------------
 choice="$(known_repos | fzf --reverse --delimiter=$'\t' --with-nth=1 --prompt 'repo> ')" || exit 0
 label="${choice%%$'\t'*}"

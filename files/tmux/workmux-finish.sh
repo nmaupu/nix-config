@@ -16,6 +16,9 @@
 #           approve, then merge + remove like `merge`.
 #           Both ask before going on when the PR head is not the commit
 #           checked out here (PR updated since the review, local commits).
+#           merge / approve-merge / local: when the worktree was started from
+#           a ~/org/TODO.org task (SPC n O, workmux-todo), ask whether to mark
+#           that task DONE once merged (y/N, through the Emacs daemon).
 #   url     copy the PR URL (tmux buffer + X clipboard)
 #   open    open the PR in the browser
 #   local   workmux merge: local merge into main, then cleanup
@@ -177,6 +180,9 @@ case "$action" in
       *) fail "PR #$number is $state" ;;
     esac
 
+    # Asked now: the removal below kills this session and the popup.
+    todo_offer_done "$top"
+
     # PR is merged: deleting its branch on GitHub is just cleanup (the PR and
     # its commits stay). May already be gone (auto-delete of head branches).
     git push origin --delete "$branch" >/dev/null 2>&1 && ok "Remote branch deleted"
@@ -202,7 +208,16 @@ case "$action" in
     workmux remove --force "$wt" || fail "workmux remove failed"
     ;;
 
-  local) workmux merge "$wt" || fail "workmux merge failed" ;;
+  local)
+    if todo_link_read "$top"; then
+      # Keep the session alive to ask about the task, then clean up.
+      workmux merge --keep "$wt" || fail "workmux merge failed"
+      todo_offer_done "$top"
+      workmux remove --force "$wt" || fail "workmux remove failed"
+    else
+      workmux merge "$wt" || fail "workmux merge failed"
+    fi
+    ;;
   remove) workmux remove "$wt" || fail "workmux remove failed" ;;
   close) workmux close "$wt" || fail "workmux close failed" ;;
   *) fail "Unknown action '$action' (pr|merge|approve|approve-merge|local|remove|close|url|open)" ;;
