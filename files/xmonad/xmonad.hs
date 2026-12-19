@@ -130,22 +130,12 @@ scriptDir = "/home/nmaupu/.config/xmonad/scripts"
 scriptBrightness = scriptDir ++ "/brightness.sh"
 scriptPass = scriptDir ++ "/xmonad-pass.sh"
 scriptServer = scriptDir ++ "/xmonad-kube-switch-ctx.sh"
-scriptSwitchToScreen = scriptDir ++ "/switch-to-screen.sh" ++ " screen"
-scriptSwitchToLaptop = scriptDir ++ "/switch-to-screen.sh" ++ " laptop"
+-- Applies what is plugged in (ultrawide if connected, laptop panel otherwise)
+scriptResetScreen = scriptDir ++ "/switch-to-screen.sh" ++ " reset"
 scriptChangeVolume = scriptDir ++ "/changeVolume.sh"
 scriptChangeBrightness = scriptDir ++ "/changeBrightness.sh"
 sendNotification = "dunstify -t 5000 -r 1000 -u normal "
 vucontrol = "pwvucontrol"
-
-toggleScreen :: IORef Bool -> X()
-toggleScreen ref = do
-  val <- io $ readIORef ref
-  io $ writeIORef ref (not val)
-  if val
-    then
-      spawn scriptSwitchToLaptop
-    else
-      spawn scriptSwitchToScreen
 
 ------------------------------------------------------------------------
 -- Key bindings
@@ -193,7 +183,7 @@ keyBindings lockCmd refState conf@(XConfig {XMonad.modMask = modMask}) =
   addKeyBinding modMask xK_m (windows W.swapDown) $
   --addKeyBinding modMask xK_l (windows W.swapUp) $
   addKeyBinding cCtrlAlt xK_l (mapM_ spawn [lockCmd]) $
-  addKeyBinding cCtrlAlt xK_e (toggleScreen refState) $
+  addKeyBinding cCtrlAlt xK_e (spawn scriptResetScreen) $
   addKeyBinding modMask xK_Down (sendMessage Shrink) $
   addKeyBinding modMask xK_Up (sendMessage Expand) $
   addKeyBinding modMask xK_f (sendMessage ToggleLayout) $
