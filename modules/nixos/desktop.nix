@@ -39,7 +39,7 @@ in
       };
     };
 
-    # xmonad installed system-wide so `xmonad --recompile` (mod+q) finds ghc and
+    # xmonad installed system-wide so `xmonad --recompile` (mod+ctrl+r) finds ghc and
     # the libraries; the config stays in ~/.config/xmonad/xmonad.hs (home-manager).
     windowManager.xmonad = {
       enable = true;

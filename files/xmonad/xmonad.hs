@@ -138,6 +138,7 @@ scriptResetScreen = scriptDir ++ "/switch-to-screen.sh" ++ " reset"
 scriptChangeVolume = scriptDir ++ "/changeVolume.sh"
 scriptChangeBrightness = scriptDir ++ "/changeBrightness.sh"
 sendNotification = "dunstify -t 5000 -r 1000 -u normal "
+xmonadReload = "xmonad --recompile && xmonad --restart && " ++ sendNotification ++ "xmonad 'Config reloaded'"
 vucontrol = "pwvucontrol"
 
 ------------------------------------------------------------------------
@@ -215,8 +216,10 @@ keyBindings lockCmd refState conf@(XConfig {XMonad.modMask = modMask}) =
   addKeyBinding cModCtrlShift xK_Right (shiftToNext >> nextWS) $
   addKeyBinding cModCtrl xK_a (sendMessage MirrorShrink) $
   addKeyBinding cModCtrl xK_z (sendMessage MirrorExpand) $
-  -- Restart
-  -- addKeyBinding modMask xK_s (spawn "xmonad --recompile && xmonad --restart") $
+  -- Reload: recompile ~/.config/xmonad/xmonad.hs then restart in place.
+  -- xmonad's default mod+q does this but is shadowed by the screen bindings below.
+  -- Compile errors are shown by xmonad itself in an xmessage window.
+  addKeyBinding cModCtrl xK_r (spawn xmonadReload) $
   -- emacs-daemon needs to be stop otherwise, multiple daemons can be started when relogin...
   addKeyBinding cModShift xK_s (spawn "systemctl --user stop emacs.service; pgrep -f \"xmonad\" | xargs kill -15") $
   -- mod-shift-{w,e,r}, Move client to screen 1, 2, or 3
