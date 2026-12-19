@@ -3,8 +3,8 @@
 #
 #   1. PR:   fzf list of the open PRs assigned to me or waiting for my review
 #            (gh search). Typing/pasting a PR URL in the query uses it instead.
-#   2. repo: the local clone of the PR's repo, in ~/work/perso/* or
-#            ~/work/pro/bereal/* (matched on the origin remote, no cloning).
+#   2. repo: the local clone of the PR's repo, among known_repos
+#            (workmux-repos.sh; matched on the origin remote, no cloning).
 #   3. workmux add --pr with the $PROFILE Pi profile and a review prompt,
 #      or, if the PR already has a worktree, reopen it (no new prompt).
 #      Then switch to its session.
@@ -26,21 +26,16 @@ fail() {
 
 # path<TAB>owner/repo (lowercase), one line per git repo with a GitHub origin
 list_repos() {
-  local dir repo url
-  for dir in "$HOME/work/perso" "$HOME/work/pro/bereal"; do
-    for repo in "$dir"/*/; do
-      repo="${repo%/}"
-      [[ "$repo" == *__worktrees ]] && continue
-      [ -e "$repo/.git" ] || continue
-      url="$(git -C "$repo" remote get-url origin 2>/dev/null)" || continue
-      # git@github.com:o/r.git, https://github.com/o/r, ssh://git@github.com/o/r
-      [[ "$url" == *github.com[/:]* ]] || continue
-      url="${url#*github.com[/:]}"
-      url="${url%/}"
-      url="${url%.git}"
-      printf '%s\t%s\n' "$repo" "${url,,}"
-    done
-  done
+  local repo url
+  while IFS=$'\t' read -r _ repo; do
+    url="$(git -C "$repo" remote get-url origin 2>/dev/null)" || continue
+    # git@github.com:o/r.git, https://github.com/o/r, ssh://git@github.com/o/r
+    [[ "$url" == *github.com[/:]* ]] || continue
+    url="${url#*github.com[/:]}"
+    url="${url%/}"
+    url="${url%.git}"
+    printf '%s\t%s\n' "$repo" "${url,,}"
+  done < <(known_repos)
 }
 
 # One TSV line per open PR waiting on me: repo, #number, title, author, url
@@ -99,7 +94,7 @@ url="https://github.com/$name/pull/$number"
 
 # --- 2. repo -----------------------------------------------------------------
 repo="$(list_repos | awk -F'\t' -v s="$slug" '!found && $2 == s { print $1; found = 1 }')"
-[ -n "$repo" ] || fail "No local clone of $slug in ~/work/perso or ~/work/pro/bereal: clone it first"
+[ -n "$repo" ] || fail "No local clone of $slug in the known repos: clone it first"
 cd "$repo" || fail "Cannot cd to $repo"
 
 pr="$(gh pr view "$url" --json title,headRefName,isCrossRepository,headRepositoryOwner,state \
