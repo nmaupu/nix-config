@@ -1,8 +1,14 @@
 { pkgs, inputs, ... }:
 
 let
-  # Shared repo list (known_repos), prepended to the prefix X menu scripts.
-  withRepos = file: builtins.readFile ../../files/tmux/workmux-repos.sh + "\n" + builtins.readFile file;
+  # Shared shell libs, prepended to the scripts using them:
+  # - repos: known_repos + default_branch (prefix X menu, workmux-todo)
+  # - todo:  worktree <-> TODO.org task link + emacsclient calls
+  libs = {
+    repos = ../../files/tmux/workmux-repos.sh;
+    todo = ../../files/tmux/workmux-todo-lib.sh;
+  };
+  withLibs = ls: file: builtins.concatStringsSep "\n" (map builtins.readFile (ls ++ [ file ]));
 
   # Agent state, git state and PR of one session's worktree (top-right).
   # gh is not pinned: the one on PATH carries the user's auth (keyring).
@@ -31,7 +37,8 @@ let
     ];
     # jq programs (--jq) are single-quoted on purpose
     excludeShellChecks = [ "SC2016" ];
-    text = builtins.readFile ../../files/tmux/workmux-finish.sh;
+    # emacsclient (TODO.org DONE) is not pinned either: the daemon's own.
+    text = withLibs [ libs.todo ] ../../files/tmux/workmux-finish.sh;
   };
 
   # prefix X menu entry: pick a repo + Pi profile, name it, workmux add.
@@ -46,7 +53,7 @@ let
       pkgs.fzf
       pkgs.yq-go
     ];
-    text = withRepos ../../files/tmux/workmux-new.sh;
+    text = withLibs [ libs.repos ] ../../files/tmux/workmux-new.sh;
   };
 
   # prefix X menu entry: pick any worktree of the known repos (even without a
@@ -62,7 +69,7 @@ let
       pkgs.tmux
       pkgs.fzf
     ];
-    text = withRepos ../../files/tmux/workmux-open.sh;
+    text = withLibs [ libs.repos ] ../../files/tmux/workmux-open.sh;
   };
 
   # prefix X menu entry: pick a PR waiting for me (or paste its URL), check it
@@ -81,13 +88,31 @@ let
       pkgs.tmux
       pkgs.fzf
     ];
-    text = withRepos ../../files/tmux/workmux-review.sh;
+    text = withLibs [ libs.repos ] ../../files/tmux/workmux-review.sh;
+  };
+
+  # SPC n O in Emacs (misc/todo-agent.el, doom config): start a Pi agent on a
+  # TODO.org task in a background workmux worktree. On PATH (called by Emacs).
+  workmux-todo = pkgs.writeShellApplication {
+    name = "workmux-todo";
+    runtimeInputs = [
+      inputs.workmux.packages.${pkgs.stdenv.hostPlatform.system}.default
+      pkgs.git
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.tmux
+      pkgs.yq-go
+    ];
+    text = withLibs [ libs.repos libs.todo ] ../../files/tmux/workmux-todo.sh;
   };
 
   sysstat = "${pkgs.tmuxPlugins.sysstat}/share/tmux-plugins/sysstat";
 in
 {
-  home.packages = [ pkgs.tmux ];
+  home.packages = [
+    pkgs.tmux
+    workmux-todo
+  ];
 
   home.file = {
     ".tmux.conf".source = ../../files/tmux/tmux.conf;

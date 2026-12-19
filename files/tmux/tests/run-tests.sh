@@ -1,0 +1,310 @@
+#!/usr/bin/env bash
+# Literal $ and quotes in test data on purpose; todo_* come from the sourced lib.
+# shellcheck disable=SC2016,SC2089,SC2090,SC2154 source-path=SCRIPTDIR/..
+# Tests for the workmux-todo helper and its shared libs (no dependencies).
+# Usage: bash files/tmux/tests/run-tests.sh
+#
+# Scripts are assembled like modules/home/tmux.nix does (libs prepended),
+# with stubs for tmux / workmux / emacsclient first on PATH. Each stub logs
+# its argv to $LOG.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+src="$here/.."
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+export LOG="$tmp/log"
+bin="$tmp/bin"
+mkdir -p "$bin"
+export PATH="$bin:$PATH"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+
+# --- assembled scripts -------------------------------------------------------
+build() { # build <out> <file>... : bash script = libs + script, like nix
+  local out="$1"
+  shift
+  {
+    printf '#!/usr/bin/env bash\nset -euo pipefail\n'
+    cat "$@"
+  } >"$out"
+  chmod +x "$out"
+}
+build "$bin/workmux-todo" "$src/workmux-repos.sh" "$src/workmux-todo-lib.sh" "$src/workmux-todo.sh"
+
+# --- stubs -------------------------------------------------------------------
+cat >"$bin/tmux" <<'EOF'
+#!/usr/bin/env bash
+echo "tmux $*" >>"$LOG"
+[ "${1:-}" = has-session ] && exit "${TMUX_HAS_SESSION:-0}"
+exit 0
+EOF
+cat >"$bin/workmux" <<'EOF'
+#!/usr/bin/env bash
+echo "workmux $*" >>"$LOG"
+case "$1" in
+  add)
+    [ "${WORKMUX_ADD_RC:-0}" = 0 ] || { echo "workmux add failed" >&2; exit "$WORKMUX_ADD_RC"; }
+    name="${!#}"
+    git worktree add -q -b "$name" "${PWD}__worktrees/$name" >/dev/null 2>&1
+    ;;
+  path) echo "${PWD}__worktrees/$2" ;;
+  config) echo "$WM_CONFIG" ;;
+esac
+EOF
+cat >"$bin/emacsclient" <<'EOF'
+#!/usr/bin/env bash
+echo "emacsclient $*" >>"$LOG"
+[ -z "${EMACS_ERR:-}" ] || echo "$EMACS_ERR" >&2
+if [ -n "${EMACS_OUT_FILE:-}" ]; then
+  # successive outputs, one line per call
+  head -n1 "$EMACS_OUT_FILE"
+  sed -i 1d "$EMACS_OUT_FILE"
+else
+  printf '%s\n' "${EMACS_OUT:-}"
+fi
+exit "${EMACS_RC:-0}"
+EOF
+chmod +x "$bin"/tmux "$bin"/workmux "$bin"/emacsclient
+
+# --- fixtures ----------------------------------------------------------------
+new_repo() { # new_repo <dir>: git repo on main with one commit
+  git init -q -b main "$1"
+  git -C "$1" commit -q --allow-empty -m init
+}
+
+reset() {
+  : >"$LOG"
+  unset TMUX_HAS_SESSION WORKMUX_ADD_RC EMACS_OUT EMACS_RC EMACS_ERR EMACS_OUT_FILE CONFIRM
+  rm -rf "$tmp/r" "$tmp/r__worktrees" "$tmp/c" "$tmp/c__worktrees"
+  new_repo "$tmp/r"
+  echo "prompt" >"$tmp/prompt.md"
+}
+
+start() { # start <repo> [extra args]: workmux-todo start with the usual args
+  local repo="$1"
+  shift
+  workmux-todo start --repo "$repo" --profile opus --name my-task \
+    --prompt-file "$tmp/prompt.md" --task-id abc-123 --task-title 'Fix "x" $HOME' "$@"
+}
+
+# --- assertions --------------------------------------------------------------
+failures=0
+current=""
+# Tests run in a subshell where errexit is off (if context): exit on failure.
+fail_test() {
+  echo "  $current: $*" >&2
+  exit 1
+}
+assert_eq() { [ "$1" = "$2" ] || fail_test "expected [$2], got [$1]"; }
+assert_log() { grep -qF -- "$1" "$LOG" || fail_test "log lacks [$1]: $(cat "$LOG")"; }
+assert_no_log() { ! grep -qF -- "$1" "$LOG" || fail_test "log has [$1]"; }
+log_line() { grep -nF -- "$1" "$LOG" | head -1 | cut -d: -f1; }
+
+# --- tests: link + emacs lib ---------------------------------------------------
+# shellcheck source=workmux-todo-lib.sh
+source "$src/workmux-todo-lib.sh"
+
+test_link_roundtrip() {
+  local wt="$tmp/r__worktrees/w"
+  git -C "$tmp/r" worktree add -q -b w "$wt"
+  todo_link_write "$wt" abc-123 'Fix "x" $HOME'
+  todo_link_read "$wt"
+  assert_eq "$todo_id" abc-123
+  assert_eq "$todo_title" 'Fix "x" $HOME'
+  assert_eq "$(todo_link_path "$wt")" "$tmp/r/.git/worktrees/w/workmux-todo"
+  [ ! -e "$wt/workmux-todo" ] || fail_test "link file inside the worktree"
+  if todo_link_read "$tmp/r"; then fail_test "main checkout has no link"; fi
+  assert_eq "$todo_id" ""
+}
+
+test_todo_emacs_strips_quotes() {
+  EMACS_OUT='"STRT"'
+  export EMACS_OUT
+  assert_eq "$(todo_emacs my/todo-agent-state-by-id abc-123)" STRT
+  assert_log 'emacsclient --eval (my/todo-agent-state-by-id "abc-123")'
+}
+
+# --- tests: todo_offer_done ----------------------------------------------------
+# Stand-ins for workmux-finish's helpers: log, confirm answers $CONFIRM.
+ok() { echo "ok $*" >>"$LOG"; }
+warn() { echo "warn $*" >>"$LOG"; }
+confirm() {
+  echo "confirm $1" >>"$LOG"
+  [ "${CONFIRM:-n}" = y ]
+}
+
+linked_worktree() { # linked_worktree <title>: worktree linked to task abc-123
+  local wt="$tmp/r__worktrees/w"
+  git -C "$tmp/r" worktree add -q -b w "$wt"
+  todo_link_write "$wt" abc-123 "$1"
+  printf '%s\n' "$wt"
+}
+
+emacs_answers() { # emacs_answers <line>...: successive emacsclient outputs
+  export EMACS_OUT_FILE="$tmp/emacs-out"
+  printf '%s\n' "$@" >"$EMACS_OUT_FILE"
+}
+
+test_offer_done_no_link() {
+  todo_offer_done "$tmp/r"
+  assert_eq "$(cat "$LOG")" ""
+}
+
+test_offer_done_yes() {
+  local wt
+  wt="$(linked_worktree "My task")"
+  emacs_answers '"STRT"' '"done"'
+  CONFIRM=y todo_offer_done "$wt"
+  assert_log 'confirm Mark "My task" DONE?'
+  assert_log 'emacsclient --eval (my/todo-agent-mark-done-by-id "abc-123")'
+  assert_log 'ok Marked "My task" DONE'
+}
+
+test_offer_done_no() {
+  local wt
+  wt="$(linked_worktree "My task")"
+  emacs_answers '"TODO"' '"done"'
+  CONFIRM=n todo_offer_done "$wt"
+  assert_log 'confirm Mark "My task" DONE?'
+  assert_no_log 'my/todo-agent-mark-done-by-id'
+}
+
+test_offer_done_already_done() {
+  local wt
+  wt="$(linked_worktree "My task")"
+  emacs_answers '"DONE"'
+  CONFIRM=y todo_offer_done "$wt"
+  assert_no_log 'confirm'
+  assert_no_log 'my/todo-agent-mark-done-by-id'
+}
+
+test_offer_done_archived() {
+  local wt
+  wt="$(linked_worktree "My task")"
+  emacs_answers '"ARCHIVED"'
+  CONFIRM=y todo_offer_done "$wt"
+  assert_log 'ok "My task" already archived'
+  assert_no_log 'confirm'
+}
+
+test_offer_done_missing() {
+  local wt
+  wt="$(linked_worktree "My task")"
+  emacs_answers '"MISSING"'
+  CONFIRM=y todo_offer_done "$wt"
+  assert_log 'warn Task "My task" not found in TODO.org'
+  assert_no_log 'confirm'
+}
+
+test_offer_done_mark_fails() {
+  local wt
+  wt="$(linked_worktree "My task")"
+  emacs_answers '"STRT"' '"conflict"'
+  CONFIRM=y todo_offer_done "$wt"
+  assert_log 'warn Could not mark "My task" DONE (conflict)'
+}
+
+test_offer_done_daemon_down() {
+  local wt rc=0
+  wt="$(linked_worktree "My task")"
+  export EMACS_RC=1
+  CONFIRM=y todo_offer_done "$wt" || rc=$?
+  assert_eq "$rc" 0
+  assert_log 'warn Emacs daemon unreachable: mark "My task" DONE by hand'
+  assert_no_log 'confirm'
+}
+
+test_offer_done_emacs_error() {
+  local wt
+  wt="$(linked_worktree "My task")"
+  export EMACS_RC=1 EMACS_ERR="*ERROR*: Symbol's function definition is void: my/todo-agent-state-by-id"
+  CONFIRM=y todo_offer_done "$wt"
+  assert_log "warn Emacs error: Symbol's function definition is void: my/todo-agent-state-by-id (mark \"My task\" DONE by hand)"
+  assert_no_log 'unreachable'
+}
+
+test_offer_done_title_special_chars() {
+  local wt
+  wt="$(linked_worktree 'a "b" $c `d`')"
+  emacs_answers '"TODO"'
+  CONFIRM=n todo_offer_done "$wt"
+  assert_log 'confirm Mark "a "b" $c `d`" DONE?'
+}
+
+# --- tests: workmux-todo -------------------------------------------------------
+test_start_calls_workmux() {
+  local out
+  out="$(cd /; start "$tmp/r")"
+  assert_log "workmux add -b -a opus --base main -P $tmp/prompt.md my-task"
+  assert_eq "$(tail -n1 <<<"$out")" "$tmp/r__worktrees/my-task"
+  assert_eq "$(cat "$tmp/r/.git/worktrees/my-task/workmux-todo")" "abc-123
+Fix \"x\" \$HOME"
+  assert_no_log "new-session"
+}
+
+test_start_base_falls_back_to_origin() {
+  git clone -q "$tmp/r" "$tmp/c"
+  git -C "$tmp/c" checkout -q -b other
+  git -C "$tmp/c" branch -q -D main
+  start "$tmp/c" >/dev/null
+  assert_log "--base origin/main"
+}
+
+test_start_bootstraps_tmux_server() {
+  export TMUX_HAS_SESSION=1
+  start "$tmp/r" >/dev/null
+  local n a k
+  n="$(log_line "tmux new-session -d -s workmux-todo-bootstrap")"
+  a="$(log_line "workmux add")"
+  k="$(log_line "tmux kill-session -t =workmux-todo-bootstrap")"
+  [ -n "$n" ] && [ -n "$a" ] && [ -n "$k" ] || fail_test "missing calls: $(cat "$LOG")"
+  [ "$n" -lt "$a" ] && [ "$a" -lt "$k" ] || fail_test "wrong order: $(cat "$LOG")"
+}
+
+test_start_workmux_failure() {
+  export TMUX_HAS_SESSION=1 WORKMUX_ADD_RC=1
+  if start "$tmp/r" >/dev/null 2>"$tmp/err"; then fail_test "should fail"; fi
+  [ ! -e "$tmp/r/.git/worktrees/my-task/workmux-todo" ] || fail_test "link written"
+  assert_log "tmux kill-session -t =workmux-todo-bootstrap"
+  grep -q '^workmux-todo: ' "$tmp/err" || fail_test "stderr: $(cat "$tmp/err")"
+}
+
+test_start_missing_arg() {
+  if workmux-todo start --repo "$tmp/r" --profile opus --name n \
+    --prompt-file "$tmp/prompt.md" --task-title t >/dev/null 2>"$tmp/err"; then
+    fail_test "should fail"
+  fi
+  grep -q '^workmux-todo: ' "$tmp/err" || fail_test "stderr: $(cat "$tmp/err")"
+  assert_no_log "workmux add"
+}
+
+test_profiles() {
+  export WM_CONFIG="$tmp/wm.yaml"
+  printf 'agent: pi\nagents:\n  opus:\n    type: pi\n  openai:\n    type: pi\n' >"$WM_CONFIG"
+  assert_eq "$(workmux-todo profiles | sort | tr '\n' ' ')" "openai opus "
+}
+
+test_repos() {
+  local home="$tmp/home"
+  mkdir -p "$home/work/perso/foo/.git" "$home/work/perso/foo__worktrees" "$home/work/pro/bereal/api/.git"
+  assert_eq "$(HOME="$home" workmux-todo repos)" "foo	$home/work/perso/foo
+bereal-api	$home/work/pro/bereal/api"
+}
+
+# --- runner --------------------------------------------------------------------
+for t in $(declare -F | awk '$3 ~ /^test_/ { print $3 }'); do
+  current="$t"
+  reset
+  if ("$t"); then
+    echo "ok   $t"
+  else
+    echo "FAIL $t"
+    failures=$((failures + 1))
+  fi
+done
+[ "$failures" -eq 0 ] || {
+  echo "$failures test(s) failed"
+  exit 1
+}
+echo "all tests passed"

@@ -32,6 +32,10 @@ in
     enable = true;
     package = emacsPkg;
     client.enable = true;
+    # Start with the X session (graphical-session.target), not at user login:
+    # it then gets DISPLAY/XAUTHORITY, needed by xclip (Doom clipboard in
+    # terminal frames). Started before them, xclip fails in the daemon.
+    startWithUserSession = "graphical";
     # Guix shepherd: emacs --fg-daemon
   };
 
