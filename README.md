@@ -31,7 +31,8 @@ The repo is expected in `~/work/perso/nix-config` (override with `NIX_CONFIG_DIR
 Notes:
 
 - Flakes only see git-tracked files: `git add` new files before rebuilding.
-- `xmonad.hs` changes: `update-home`, then `mod+q` to recompile.
+- `xmonad.hs` changes: `update-home`, then `mod+ctrl+r` to recompile and reload
+  (xmonad's default `mod+q` is rebound to "view screen 1").
 - `.xsession` changes (modules/home/wm.nix): `update-home`, then log out/in.
 - Check without switching: `nix flake check`.
 - `guix locate` → `nix-locate bin/foo`, run without installing: `, foo`
@@ -134,7 +135,7 @@ see [docs/MIGRATION.md](docs/MIGRATION.md).
 - `nmaupu` is a nix trusted user, so `~/.config/nix/nix.conf` can add work
   substituters / `netrc-file`.
 - xmonad is provided by the NixOS module (ghc + xmonad-contrib on PATH), so
-  `mod+q` recompiles `~/.config/xmonad/xmonad.hs` as before. The file is a
-  read-only link to this repo: edit it here, then `update-home`.
+  `mod+ctrl+r` recompiles `~/.config/xmonad/xmonad.hs` and restarts xmonad.
+  The file is a read-only link to this repo: edit it here, then `update-home`.
 - `~/.pi/agent/settings.json` gets the pi package list merged in at activation
   (`modules/home/pi.nix`), pi installs them on next startup.
