@@ -3,6 +3,24 @@
 # from the NixOS module (modules/nixos/desktop.nix).
 { pkgs, config, ... }:
 
+let
+  # Read by both the daemon and `greenclip print` (rofi, mod+v).
+  greenclipConfig = (pkgs.formats.toml { }).generate "greenclip.toml" {
+    greenclip = {
+      max_history_length = 1000; # default 50 is way too short
+      max_selection_size_bytes = 0; # no limit
+      history_file = "${config.xdg.cacheHome}/greenclip.history";
+      # Not /tmp: systemd-tmpfiles purges it after 10 days, leaving image
+      # entries in the history pointing to missing files.
+      image_cache_directory = "${config.xdg.cacheHome}/greenclip";
+      enable_image_support = true;
+      use_primary_selection_as_input = false;
+      trim_space_from_selection = true;
+      blacklisted_applications = [ ];
+      static_history = [ ];
+    };
+  };
+in
 {
   home.packages = with pkgs; [
     acpi
@@ -44,6 +62,7 @@
     "dunst/dunstrc".source = ../../files/dunst/dunstrc;
     "picom/picom.conf".source = ../../files/picom/picom.conf;
     "flameshot/flameshot.ini".source = ../../files/flameshot/flameshot.ini;
+    "greenclip.toml".source = greenclipConfig;
     # xmonad.hs: spawnOnce "$HOME/.config/polybar/launch.sh --forest"
     "polybar" = {
       source = pkgs.polybar-themes;
@@ -109,6 +128,8 @@
       Description = "Greenclip clipboard manager daemon";
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
+      # Config is only read at startup
+      X-Restart-Triggers = [ "${greenclipConfig}" ];
     };
     Service = {
       ExecStart = "${pkgs.haskellPackages.greenclip}/bin/greenclip daemon";

@@ -121,7 +121,10 @@ dmenuCommandProg = "dmenu_run " ++ dmenuCommandOpts
 rofiPass  = "gopass ls --flat | rofi -dmenu -p \"Password\" -matching fuzzy -theme purple | xargs --no-run-if-empty gopass show -c"
 --dmenuProg = "prog=`" ++ dmenuCommandProg ++ "` && eval \"exec ${prog}\""
 rofiProg = "LC_ALL=C rofi -modi run -theme sidebar -show"
-rofiClipboard = "LC_ALL=C rofi -modi \"clipboard:greenclip print\" -theme solarized_alternate -show clipboard -run-command '{cmd}'"
+-- No LC_ALL=C here: greenclip (GHC) would then use ASCII I/O, crash on the first
+-- non-ASCII entry (truncated list) and break multiline entries (newlines are
+-- stored as U+00A0 and decoded back from argv using the locale).
+rofiClipboard = "rofi -modi \"clipboard:greenclip print\" -theme solarized_alternate -show clipboard -run-command '{cmd}'"
 greenclipClear = "greenclip clear"
 dmenuServ = "param=`" ++ scriptServer ++ " -l | " ++ dmenuCommandBasic ++ " -b` && eval \"" ++ scriptServer ++ " -e ${param}\""
 lxappearance = "lxappearance"
