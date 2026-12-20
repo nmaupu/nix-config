@@ -1,8 +1,6 @@
 # PipeWire (Guix ran pipewire/wireplumber as home shepherd services; on NixOS
 # they are systemd user services started with the session).
-{ pkgs, ... }:
-
-{
+{pkgs, ...}: {
   security.rtkit.enable = true;
 
   services.pipewire = {

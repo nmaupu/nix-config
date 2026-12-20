@@ -1,12 +1,13 @@
 # X11 + SDDM + xmonad, fonts, keyboard, screen locking.
-{ pkgs, lib, ... }:
-
-let
+{
+  pkgs,
+  lib,
+  ...
+}: let
   # qwerty-fr symbols + a `default` section adding Shift+Escape = ~ on <ESC>
   # and on <CAPS> (CapsLock acts as Escape, replaces the caps:escape option
   # which would otherwise override <CAPS> after us).
-  # Replaces the old xkbcomp + setxkbmap + xmodmap calls in ~/.xsession.
-  qwertyFrSymbols = pkgs.runCommand "qwerty-fr-symbols" { } ''
+  qwertyFrSymbols = pkgs.runCommand "qwerty-fr-symbols" {} ''
     cat ${pkgs.qwerty-fr}/share/X11/xkb/symbols/us_qwerty-fr > $out
     cat >> $out <<'EOF'
 
@@ -18,8 +19,7 @@ let
     };
     EOF
   '';
-in
-{
+in {
   services.xserver = {
     enable = true;
 
@@ -63,7 +63,7 @@ in
       }
     ];
 
-    excludePackages = [ pkgs.xterm ];
+    excludePackages = [pkgs.xterm];
   };
 
   services.displayManager = {
@@ -79,7 +79,7 @@ in
 
   # xsecurelock needs a PAM service; xss-lock itself is started from ~/.xsession
   # (keeps the XSECURELOCK_* env vars of the session).
-  security.pam.services.xsecurelock = { };
+  security.pam.services.xsecurelock = {};
 
   # gnome-keyring unlocked at login
   services.gnome.gnome-keyring.enable = true;

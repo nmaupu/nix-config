@@ -1,7 +1,5 @@
 # Equivalent of (nmaupu systems base): locale, user, nix daemon, base packages.
-{ pkgs, ... }:
-
-{
+{pkgs, ...}: {
   nix = {
     settings = {
       experimental-features = [
@@ -31,7 +29,7 @@
 
   i18n = {
     defaultLocale = "en_US.UTF-8";
-    extraLocales = [ "ja_JP.EUC-JP/EUC-JP" ];
+    extraLocales = ["ja_JP.EUC-JP/EUC-JP"];
   };
 
   console.keyMap = "us";
@@ -42,7 +40,7 @@
       description = "Nicolas Maupu";
       home = "/home/nmaupu";
       shell = pkgs.zsh;
-      group = "users"; # primary group, like on Guix
+      group = "users";
       extraGroups = [
         "wheel"
         "networkmanager"
