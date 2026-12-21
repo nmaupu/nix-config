@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Literal $ and quotes in test data on purpose; todo_* come from the sourced lib.
 # shellcheck disable=SC2016,SC2089,SC2090,SC2154 source-path=SCRIPTDIR/..
-# Tests for the workmux-todo helper and its shared libs (no dependencies).
+# Tests for the workmux-todo / tmux-workmux-review helpers and their shared
+# libs (no dependencies besides git, jq, awk).
 # Usage: bash files/tmux/tests/run-tests.sh
 #
 # Scripts are assembled like modules/home/tmux.nix does (libs prepended),
-# with stubs for tmux / workmux / emacsclient first on PATH. Each stub logs
+# with stubs for tmux / workmux / emacsclient / gh / fzf first on PATH. Each stub logs
 # its argv to $LOG.
 set -euo pipefail
 
@@ -31,12 +32,18 @@ build() { # build <out> <file>... : bash script = libs + script, like nix
   chmod +x "$out"
 }
 build "$bin/workmux-todo" "$src/workmux-repos.sh" "$src/workmux-todo-lib.sh" "$src/workmux-todo.sh"
+build "$bin/tmux-workmux-review" "$src/workmux-repos.sh" "$src/workmux-review.sh"
 
 # --- stubs -------------------------------------------------------------------
 cat >"$bin/tmux" <<'EOF'
 #!/usr/bin/env bash
 echo "tmux $*" >>"$LOG"
-[ "${1:-}" = has-session ] && exit "${TMUX_HAS_SESSION:-0}"
+case "${1:-}" in
+  has-session) exit "${TMUX_HAS_SESSION:-0}" ;;
+  # one session per worktree of the current repo
+  list-sessions) git worktree list --porcelain | awk '/^worktree / { print substr($0, 10) "\tsess" }' ;;
+  new-window) echo @1 ;;
+esac
 exit 0
 EOF
 cat >"$bin/workmux" <<'EOF'
@@ -46,7 +53,16 @@ case "$1" in
   add)
     [ "${WORKMUX_ADD_RC:-0}" = 0 ] || { echo "workmux add failed" >&2; exit "$WORKMUX_ADD_RC"; }
     name="${!#}"
-    git worktree add -q -b "$name" "${PWD}__worktrees/$name" >/dev/null 2>&1
+    if [[ " $* " == *" --pr "* ]]; then
+      # like workmux: reuse the local PR branch as is, else create it
+      if git show-ref -q --verify refs/heads/feat; then
+        git worktree add -q "${PWD}__worktrees/feat" feat >/dev/null 2>&1
+      else
+        git worktree add -q -b feat "${PWD}__worktrees/feat" FETCH_HEAD >/dev/null 2>&1
+      fi
+    else
+      git worktree add -q -b "$name" "${PWD}__worktrees/$name" >/dev/null 2>&1
+    fi
     ;;
   path) echo "${PWD}__worktrees/$2" ;;
   config) echo "$WM_CONFIG" ;;
@@ -65,7 +81,23 @@ else
 fi
 exit "${EMACS_RC:-0}"
 EOF
-chmod +x "$bin"/tmux "$bin"/workmux "$bin"/emacsclient
+cat >"$bin/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "gh $*" >>"$LOG"
+case "$1 $2" in
+  "search prs") printf '%s\n' "${GH_SEARCH_JSON:-[]}" ;;
+  "api user") echo me ;;
+  # PR #7 of o/r: same-repo branch feat (fields of the --jq filter)
+  "pr view") printf 'OPEN\tfeat\tfalse\to\tMy PR\n' ;;
+esac
+EOF
+cat >"$bin/fzf" <<'EOF'
+#!/usr/bin/env bash
+cat >"$(dirname "$LOG")/fzf-in"
+# --print-query: the PR URL typed as query, no selection
+echo https://github.com/o/r/pull/7
+EOF
+chmod +x "$bin"/tmux "$bin"/workmux "$bin"/emacsclient "$bin"/gh "$bin"/fzf
 
 # --- fixtures ----------------------------------------------------------------
 new_repo() { # new_repo <dir>: git repo on main with one commit
@@ -76,7 +108,7 @@ new_repo() { # new_repo <dir>: git repo on main with one commit
 reset() {
   : >"$LOG"
   unset TMUX_HAS_SESSION WORKMUX_ADD_RC EMACS_OUT EMACS_RC EMACS_ERR EMACS_OUT_FILE CONFIRM
-  rm -rf "$tmp/r" "$tmp/r__worktrees" "$tmp/c" "$tmp/c__worktrees"
+  rm -rf "$tmp/r" "$tmp/r__worktrees" "$tmp/c" "$tmp/c__worktrees" "${tmp:?}/home" "$tmp/gh"
   new_repo "$tmp/r"
   echo "prompt" >"$tmp/prompt.md"
 }
@@ -290,6 +322,151 @@ test_repos() {
   mkdir -p "$home/work/perso/foo/.git" "$home/work/perso/foo__worktrees" "$home/work/pro/bereal/api/.git"
   assert_eq "$(HOME="$home" workmux-todo repos)" "foo	$home/work/perso/foo
 bereal-api	$home/work/pro/bereal/api"
+}
+
+# --- tests: tmux-workmux-review ----------------------------------------------
+# Known repo ~/work/perso/r, origin = bare repo at a github.com-like path
+# (o/r), PR #7 = branch feat. v1: first PR head, also the local feat branch
+# left over from a previous review.
+rr="$tmp/home/work/perso/r"
+wt="${rr}__worktrees/feat"
+review_fixture() {
+  local origin="$tmp/gh/github.com/o/r.git"
+  git init -q --bare "$origin"
+  new_repo "$rr"
+  git -C "$rr" remote add origin "$origin"
+  git -C "$rr" push -q origin main
+  v1="$(pr_commit main v1)"
+  git -C "$rr" branch feat "$v1"
+}
+pr_commit() { # pr_commit <parent> <msg>: push a new PR #7 head, print its sha
+  local sha
+  sha="$(git -C "$rr" commit-tree "main^{tree}" -p "$1" -m "$2")"
+  git -C "$rr" push -q -f origin "$sha:refs/heads/feat" "$sha:refs/pull/7/head"
+  printf '%s\n' "$sha"
+}
+review() { # review [args]: tmux-workmux-review, stdin = answers to prompts
+  (cd / && HOME="$tmp/home" tmux-workmux-review "$@") >"$tmp/out" 2>&1
+}
+assert_out() { grep -qF -- "$1" "$tmp/out" || fail_test "output lacks [$1]: $(cat "$tmp/out")"; }
+
+test_review_new_branch() {
+  review_fixture
+  git -C "$rr" branch -D -q feat
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "workmux add -b -a opus -p You are in a git worktree checked out on PR #7"
+  assert_eq "$(git -C "$wt" rev-parse HEAD)" "$v1"
+  assert_log "tmux switch-client -t =sess"
+}
+
+test_review_stale_branch_fast_forwarded() {
+  review_fixture
+  local v2
+  v2="$(pr_commit "$v1" v2)"
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(git -C "$rr" rev-parse feat)" "$v2"
+  assert_eq "$(git -C "$wt" rev-parse HEAD)" "$v2"
+  assert_out "fast-forwarded"
+}
+
+test_review_rebased_branch_reset() {
+  review_fixture
+  local v2
+  v2="$(pr_commit main v2-rebased)"
+  review <<<"" || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_out "diverged"
+  assert_eq "$(git -C "$wt" rev-parse HEAD)" "$v2"
+  assert_out "${v1:0:12}" # old tip shown, for recovery
+}
+
+test_review_rebased_branch_kept() {
+  review_fixture
+  pr_commit main v2-rebased >/dev/null
+  review <<<"n" || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(git -C "$wt" rev-parse HEAD)" "$v1"
+  assert_log "workmux add"
+}
+
+test_review_branch_ahead_kept() {
+  review_fixture
+  local mine
+  mine="$(git -C "$rr" commit-tree "main^{tree}" -p "$v1" -m mine)"
+  git -C "$rr" branch -f feat "$mine"
+  review <<<"" || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(git -C "$wt" rev-parse HEAD)" "$mine"
+  assert_out "on top of the PR head"
+}
+
+test_review_no_agent() {
+  review_fixture
+  review --no-agent </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "workmux add -b -a opus --pr https://github.com/o/r/pull/7"
+  assert_no_log " -p "
+}
+
+pr_json() { # pr_json <number> <author> [assignee...]: one gh search prs hit
+  local n="$1" author="$2" a
+  shift 2
+  a="$(printf '%s\n' "$@" | jq -R 'select(. != "") | {login: .}' | jq -s .)"
+  jq -n --argjson n "$n" --arg au "$author" --argjson a "$a" '{
+    number: $n, title: "t\($n)", url: "https://github.com/o/r/pull/\($n)",
+    repository: {name: "r", nameWithOwner: "o/r"}, author: {login: $au},
+    assignees: $a, isDraft: false}'
+}
+
+test_review_list_skips_prs_assigned_to_others() {
+  review_fixture
+  GH_SEARCH_JSON="$(jq -s . <(pr_json 1 'renovate[bot]' other) \
+    <(pr_json 2 'renovate[bot]' me) <(pr_json 3 'renovate[bot]') \
+    <(pr_json 4 alice alice) <(pr_json 5 bob other me))"
+  export GH_SEARCH_JSON
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(cut -f2 "$tmp/fzf-in" | tr '\n' ' ')" "#2 #3 #4 #5 "
+}
+
+test_review_bad_arg() {
+  review_fixture
+  if review --nope </dev/null; then fail_test "should fail"; fi
+  assert_no_log "workmux add"
+}
+
+test_review_existing_worktree_fast_forwarded() {
+  review_fixture
+  git -C "$rr" worktree add -q "$wt" feat
+  local v2
+  v2="$(pr_commit "$v1" v2)"
+  review <<<"" || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "workmux open feat"
+  assert_no_log "workmux add"
+  assert_eq "$(git -C "$wt" rev-parse HEAD)" "$v2"
+}
+
+test_review_existing_worktree_rebased_reset() {
+  review_fixture
+  git -C "$rr" worktree add -q "$wt" feat
+  local v2
+  v2="$(pr_commit main v2-rebased)"
+  review <<<"y" || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(git -C "$wt" rev-parse HEAD)" "$v2"
+}
+
+test_review_existing_worktree_dirty_untouched() {
+  review_fixture
+  git -C "$rr" worktree add -q "$wt" feat
+  echo wip >"$wt/f" && git -C "$wt" add f
+  pr_commit "$v1" v2 >/dev/null
+  review <<<"" || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(git -C "$wt" rev-parse HEAD)" "$v1"
+  assert_out "uncommitted changes"
+  assert_log "workmux open feat"
+}
+
+test_review_branch_in_main_checkout() {
+  review_fixture
+  git -C "$rr" checkout -q feat
+  if review <<<""; then fail_test "should fail"; fi
+  assert_out "main checkout"
+  assert_no_log "workmux"
 }
 
 # --- runner --------------------------------------------------------------------
