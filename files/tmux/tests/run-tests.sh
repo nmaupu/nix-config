@@ -555,6 +555,35 @@ test_review_fzf_refresh_binding() {
   assert_log "ctrl-r:reload($bin/tmux-workmux-review --list-prs)"
 }
 
+test_review_fzf_open_binding() {
+  review_fixture
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "ctrl-o:execute-silent($bin/tmux-workmux-review --open {q} {5})"
+}
+
+# --open: no known repo needed (no fixture), nothing but tmux calls.
+assert_only_tmux() { ! grep -qv '^tmux ' "$LOG" || fail_test "not only tmux: $(cat "$LOG")"; }
+
+test_review_open_selected() {
+  review --open 'foo' https://github.com/o/r/pull/7 </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "tmux run-shell -b gh pr view --web https://github.com/o/r/pull/7 "
+  assert_only_tmux
+}
+
+test_review_open_query_url_wins() {
+  review --open https://github.com/O/x/pull/9/files https://github.com/o/r/pull/7 </dev/null ||
+    fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "tmux run-shell -b gh pr view --web https://github.com/O/x/pull/9 "
+  assert_no_log "pull/7"
+  assert_only_tmux
+}
+
+test_review_open_nothing() {
+  review --open 'foo' '' </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "tmux display-message -d 4000 No PR selected"
+  assert_no_log "run-shell"
+}
+
 test_review_list_prs_refreshes() {
   review_fixture
   mkdir -p "$(dirname "$pr_cache")"
@@ -582,6 +611,8 @@ test_review_bad_arg() {
   review_fixture
   if review --no-agent </dev/null; then fail_test "should fail"; fi
   assert_no_log "workmux add"
+  if review --open </dev/null; then fail_test "--open without args should fail"; fi
+  assert_no_log "run-shell"
 }
 
 test_review_existing_worktree_fast_forwarded() {

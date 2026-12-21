@@ -9,6 +9,9 @@
 #            ctrl-r in fzf refreshes it.
 #            (--list-prs, internal: refresh the cache and print the list,
 #            for that ctrl-r binding.)
+#            ctrl-o opens the selected PR (or the pasted URL) in the browser
+#            and stays in fzf: no clone lookup, fetch nor worktree.
+#            (--open <query> <url>, internal: for that binding.)
 #   2. repo: the local clone of the PR's repo, among known_repos
 #            (workmux-repos.sh; matched on the origin remote, no cloning).
 #   3. sync: fetch the PR head (pull/N/head on origin, fork PRs included) and
@@ -57,10 +60,11 @@ confirm() {
   [[ "${answer:-$2}" == [yY]* ]]
 }
 
-list_only=""
-case "$*" in
-  "") ;;
-  --list-prs) list_only=1 ;;
+list_only="" open_only=""
+case "$#:${1:-}" in
+  0:) ;;
+  1:--list-prs) list_only=1 ;;
+  3:--open) open_only=1 ;;
   *) fail "Usage: tmux-workmux-review" ;;
 esac
 
@@ -163,6 +167,24 @@ pr_url_re='^https://github\.com/([^/]+/[^/]+)/pull/([0-9]+)'
 # SIGPIPE the producer, and pipefail + errexit would then kill the script.
 
 # --- 1. PR -------------------------------------------------------------------
+# fzf's ctrl-o: --open <query> <selected PR URL>. The query wins when it is a
+# PR URL (like Enter). Opened from the tmux server (run-shell -b), like
+# workmux-finish's "open": a browser started from the popup could be killed
+# with it. Feedback via tmux messages (fzf's screen stays clean).
+if [ -n "$open_only" ]; then
+  url="$3"
+  [[ "$2" =~ $pr_url_re ]] && url="$2"
+  if [[ "$url" =~ $pr_url_re ]]; then
+    url="https://github.com/${BASH_REMATCH[1]}/pull/${BASH_REMATCH[2]}"
+    tmux run-shell -b "$(printf 'gh pr view --web %q >/dev/null 2>&1 || tmux display-message -d 4000 %q' \
+      "$url" "Cannot open $url")"
+    tmux display-message -d 2000 "Opening $url"
+  else
+    tmux display-message -d 4000 "No PR selected, nor PR URL in the query"
+  fi
+  exit 0
+fi
+
 # fzf's ctrl-r: on failure, keep showing the last list rather than nothing
 # (stderr would garble fzf's screen).
 if [ -n "$list_only" ]; then
@@ -171,7 +193,7 @@ if [ -n "$list_only" ]; then
   exit 0
 fi
 
-header='Enter: review the selected PR, or the PR URL pasted in the query · ctrl-r: refresh'
+header='Enter: review the selected PR, or the PR URL pasted in the query · ctrl-o: open it in the browser · ctrl-r: refresh'
 age="$(pr_cache_age)"
 if [ -n "$age" ] && [ "$age" -ge 0 ] && [ "$age" -lt "$PR_LIST_TTL" ]; then
   list_header="$header"$'\n'"PR list from $((age / 60)) min ago"
@@ -185,10 +207,13 @@ prs="$(cat "$pr_cache")" || fail "Cannot read $pr_cache"
 # --print-query: line 1 = query, line 2 = selection (absent when nothing matches)
 # ctrl-r: this script again ("$0": its absolute path, as run from tmux or
 # PATH) with --list-prs. reload:/change-header: take the rest of the string.
+# ctrl-o: {q} in the template makes fzf run it even when nothing matches
+# (pasted URL of a PR not in the list); {5} (URL) is then ''.
 set +e
 out="$(printf '%s' "$prs" | fzf --reverse --print-query \
   --delimiter=$'\t' --with-nth=1..4 \
   --header "$list_header" \
+  --bind "ctrl-o:execute-silent($0 --open {q} {5})" \
   --bind "ctrl-r:reload($0 --list-prs)+change-header:$header" \
   --prompt 'PR> ')"
 rc=$?
