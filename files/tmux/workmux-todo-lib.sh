@@ -29,13 +29,17 @@ todo_link_read() { # todo_link_read <worktree-dir>
   [ -n "$todo_id" ]
 }
 
-# Calls a misc/todo-agent.el function on the Emacs daemon; prints its string
-# result without the quotes. Returns 1 if the daemon is unreachable, 2 if the
-# Lisp call failed (e.g. todo-agent.el not loaded yet in the daemon), the
-# error message being printed instead of the result.
-todo_emacs() { # todo_emacs <lisp-function> <id>
-  local out
-  if ! out="$(emacsclient --eval "($1 \"$2\")" 2>&1)"; then
+# Calls a misc/todo-agent.el function on the Emacs daemon with string
+# arguments; prints its string result without the quotes. Returns 1 if the
+# daemon is unreachable, 2 if the Lisp call failed (e.g. todo-agent.el not
+# loaded yet in the daemon), the error message being printed instead of the
+# result.
+todo_emacs() { # todo_emacs <lisp-function> <arg>...
+  local out form="($1" a
+  shift
+  for a in "$@"; do form+=" $(todo_lisp_str "$a")"; done
+  form+=")"
+  if ! out="$(emacsclient --eval "$form" 2>&1)"; then
     case "$out" in
       *'*ERROR*'*)
         printf '%s\n' "${out#*\*ERROR\*: }"
@@ -47,6 +51,12 @@ todo_emacs() { # todo_emacs <lisp-function> <id>
   out="$(tail -n1 <<<"$out")"
   out="${out#\"}"
   printf '%s\n' "${out%\"}"
+}
+
+# Emacs Lisp string literal for <s> (quoted, \ and " escaped).
+todo_lisp_str() { # todo_lisp_str <s>
+  local s="${1//\\/\\\\}"
+  printf '"%s"' "${s//\"/\\\"}"
 }
 
 # Warning for a failed todo_emacs (rc 1 or 2, its output) about todo_title.
@@ -88,6 +98,27 @@ todo_offer_done() { # todo_offer_done <worktree-dir>
     ok "Marked \"$todo_title\" DONE"
   else
     warn "Could not mark \"$todo_title\" DONE ($res)"
+  fi
+  return 0
+}
+
+# After merging someone else's PR (reviewed, see workmux-review): log it in
+# TODO.org as a DONE entry stamped today, through the Emacs daemon
+# (my/todo-agent-log-review, misc/todo-agent.el in the doom config).
+# Uses the caller's ok / warn. Never fails: the cleanup must go on.
+todo_log_review() { # todo_log_review <owner/repo> <number> <title> <url>
+  local entry="Review PR $1#$2: $3 ($4)" res rc=0
+  res="$(todo_emacs my/todo-agent-log-review "$@")" || rc=$?
+  if [ "$rc" -eq 2 ]; then
+    warn "Emacs error: $res (add \"$entry\" to TODO.org by hand)"
+  elif [ "$rc" -ne 0 ]; then
+    warn "Emacs daemon unreachable: add \"$entry\" to TODO.org by hand"
+  elif [ "$res" = added ]; then
+    ok "Added to TODO.org (DONE): $entry"
+  elif [ "$res" = already ]; then
+    ok "PR #$2 already in TODO.org"
+  else
+    warn "Could not add \"$entry\" to TODO.org ($res)"
   fi
   return 0
 }
