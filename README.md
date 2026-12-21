@@ -124,7 +124,8 @@ see [docs/MIGRATION.md](docs/MIGRATION.md).
    doom-emacs
    # tmux plugins come from Nix (no tpm); sessions auto-restore after reboot
    # krew plugins: ~/.krew (manual, as before)
-   # private files not managed here: ~/.gitconfig-pro, ~/.zshrc.d/*, ~/.kube/conf.d/*
+   # private files not managed here: ~/.gitconfig-pro, ~/.zshrc.d/*, ~/.kube/conf.d/*,
+   # ~/.config/workmux/review-ignored-repos (owner/repo hidden from the review-PR list)
    ```
 
 ## Notes

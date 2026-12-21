@@ -3,7 +3,8 @@
 #
 #   1. PR:   fzf list of the open PRs assigned to me or waiting for my review
 #            (gh search), minus the ones assigned to someone else and the
-#            Renovate ones not assigned to me (see list_prs).
+#            Renovate ones not assigned to me, and the ones of the ignored
+#            repos (see ignored_repos, list_prs).
 #            Typing/pasting a PR URL in the query uses it instead.
 #            The list is cached $PR_LIST_TTL seconds (gh search is slow);
 #            ctrl-r in fzf refreshes it.
@@ -35,6 +36,11 @@
 
 PROFILE="opus"
 PR_LIST_TTL=300
+# owner/repo (case-insensitive) whose PRs are left out of the PR list (too
+# many review requests via CODEOWNERS teams). A pasted PR URL still works.
+# Public ones here; private ones (not committed) in $ignored_repos_file.
+IGNORED_REPOS=()
+ignored_repos_file="${XDG_CONFIG_HOME:-$HOME/.config}/workmux/review-ignored-repos"
 pr_cache_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/tmux-workmux-review"
 pr_cache="$pr_cache_dir/prs.tsv"
 
@@ -111,6 +117,22 @@ list_repos() {
   done < <(known_repos)
 }
 
+# ignored_repos: one owner/repo per line, $IGNORED_REPOS then the lines of
+# $ignored_repos_file (private, not managed here; optional): one owner/repo
+# per line, blank lines and # comments skipped.
+ignored_repos() {
+  local line
+  for line in ${IGNORED_REPOS[@]+"${IGNORED_REPOS[@]}"}; do
+    printf '%s\n' "$line"
+  done
+  [ -r "$ignored_repos_file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"
+    line="${line//[[:space:]]/}"
+    [ -z "$line" ] || printf '%s\n' "$line"
+  done <"$ignored_repos_file"
+}
+
 # One TSV line per open PR waiting on me: repo, #number, title, author, url
 # review-requested:@me also matches requests to my teams (CODEOWNERS), e.g.
 # every Renovate PR, which Renovate then assigns to one team member:
@@ -118,17 +140,21 @@ list_repos() {
 #   to me; unassigned ones are skipped too.
 # - other PRs: skip the ones assigned to someone other than me or their
 #   author (self-assigned human PRs stay). Unassigned ones stay.
+# PRs of the ignored_repos are skipped.
 list_prs() {
-  local q me
+  local q me ignored
   me="$(gh api user --jq .login)" || return 1
+  ignored="$(ignored_repos)" || return 1
   # exit: leaves the loop's pipeline subshell, failing the pipeline (pipefail)
   # instead of caching a half list.
   for q in --assignee --review-requested; do
     gh search prs --state open "$q" @me --limit 100 \
       --json number,title,url,repository,author,assignees,isDraft || exit 1
-  done | jq -rs --arg me "$me" '
-    add | unique_by(.url) | sort_by(.repository.nameWithOwner, .number)
+  done | jq -rs --arg me "$me" --arg ignored "$ignored" '
+    ($ignored | ascii_downcase | split("\n") | map(select(. != ""))) as $ignored
+    | add | unique_by(.url) | sort_by(.repository.nameWithOwner, .number)
     | .[]
+    | select(.repository.nameWithOwner | ascii_downcase | IN($ignored[]) | not)
     | .author.login as $author
     | select(if $author | test("renovate"; "i")
         then any(.assignees[]; .login == $me)

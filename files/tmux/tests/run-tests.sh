@@ -408,6 +408,9 @@ pr_commit() { # pr_commit <parent> <msg>: push a new PR #7 head, print its sha
 # PR list cache under $XDG_RUNTIME_DIR (wiped by reset)
 export XDG_RUNTIME_DIR="$tmp/run"
 pr_cache="$tmp/run/tmux-workmux-review/prs.tsv"
+# Private ignored repos file under $XDG_CONFIG_HOME (in $tmp/home, wiped by
+# reset): never the user's own.
+export XDG_CONFIG_HOME="$tmp/home/.config"
 review() { # review [args]: tmux-workmux-review, stdin = answers to prompts
   (cd / && HOME="$tmp/home" tmux-workmux-review "$@") >"$tmp/out" 2>&1
 }
@@ -511,6 +514,32 @@ test_review_list_skips_prs_assigned_to_others() {
   export GH_SEARCH_JSON
   review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
   assert_eq "$(cut -f2 "$tmp/fzf-in" | tr '\n' ' ')" "#2 #4 #5 #6 #7 "
+}
+
+test_review_list_skips_ignored_repos() {
+  review_fixture
+  # Private list (comments, blank lines, spaces, any case, no final newline):
+  # Acme/Secret and x/y are skipped; a secret of another owner stays.
+  mkdir -p "$XDG_CONFIG_HOME/workmux"
+  printf '# private\n\n  acme/SECRET  # too noisy\nx/y' >"$XDG_CONFIG_HOME/workmux/review-ignored-repos"
+  GH_SEARCH_JSON="$(jq -s . <(pr_json 1 alice) \
+    <(pr_json 2 alice | jq '.repository = {name: "secret", nameWithOwner: "Acme/Secret"}
+      | .url = "https://github.com/Acme/Secret/pull/2"') \
+    <(pr_json 3 alice | jq '.repository = {name: "secret", nameWithOwner: "other/secret"}
+      | .url = "https://github.com/other/secret/pull/3"') \
+    <(pr_json 4 alice | jq '.repository = {name: "y", nameWithOwner: "x/y"}
+      | .url = "https://github.com/x/y/pull/4"'))"
+  export GH_SEARCH_JSON
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(cut -f1,2 "$tmp/fzf-in" | tr '\t\n' ' ;')" "r #1;secret #3;"
+}
+
+test_review_list_no_ignored_repos_file() {
+  review_fixture
+  GH_SEARCH_JSON="$(jq -s . <(pr_json 1 alice))"
+  export GH_SEARCH_JSON
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(cut -f2 "$tmp/fzf-in")" "#1"
 }
 
 test_review_list_cached() {
