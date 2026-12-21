@@ -43,7 +43,7 @@ windows:
       - command: "<agent>"
 
 agents:
-  opusfast:
+  opus-fast:
     type: pi
     command: pi
     args: ["--model", "anthropic/claude-opus-5-5", "--thinking", "low"]
@@ -53,7 +53,7 @@ agents:
     command: pi
     args: ["--model", "anthropic/claude-opus-5-5", "--thinking", "high"]
 
-  opusdeep:
+  opus-deep:
     type: pi
     command: pi
     args: ["--model", "anthropic/claude-fable-5-2", "--thinking", "high"]
@@ -68,7 +68,7 @@ agents:
     command: pi
     args: ["--model", "openai/gpt-6.2-sol", "--thinking", "high"]
 
-  openaideep:
+  openai-deep:
     type: pi
     command: pi
     args: ["--model", "openai/gpt-6.2-astra", "--thinking", "high"]
