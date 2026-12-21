@@ -19,6 +19,9 @@
 #           merge / approve-merge / local: when the worktree was started from
 #           a ~/org/TODO.org task (SPC n O, workmux-todo), ask whether to mark
 #           that task DONE once merged (y/N, through the Emacs daemon).
+#           merge / approve-merge of someone else's PR (a review, see prefix
+#           X R): once merged, add "Review PR o/r#N: title (url)" to
+#           ~/org/TODO.org as DONE, stamped today (no question).
 #   url     copy the PR URL (tmux buffer + X clipboard)
 #   open    open the PR in the browser
 #   local   workmux merge: local merge into main, then cleanup
@@ -86,13 +89,14 @@ branch="$(git branch --show-current)"
 
 printf '%sworktree%s %s   %sbranch%s %s\n\n' "$bold" "$reset" "$wt" "$bold" "$reset" "$branch"
 
-# PR of the current branch: sets number, state, head, base, url.
+# PR of the current branch: sets number, state, head, base, url, author,
+# title.
 load_pr() {
   local pr
-  pr="$(gh pr view --json number,state,headRefOid,baseRefName,url \
-    --jq '"\(.number)\t\(.state)\t\(.headRefOid)\t\(.baseRefName)\t\(.url)"' 2>/dev/null)" ||
+  pr="$(gh pr view --json number,state,headRefOid,baseRefName,url,author,title \
+    --jq '"\(.number)\t\(.state)\t\(.headRefOid)\t\(.baseRefName)\t\(.url)\t\(.author.login)\t\(.title)"' 2>/dev/null)" ||
     fail "No PR for $branch: create it first (p)"
-  IFS=$'\t' read -r number state head base url <<<"$pr"
+  IFS=$'\t' read -r number state head base url author title <<<"$pr"
   echo "PR #$number ($state) $url"
 }
 
@@ -105,6 +109,18 @@ check_tested_head() {
   warn "PR head is ${head:0:12} but this worktree is at ${local_head:0:12}"
   warn "(PR updated since the checkout, or local commits): you did not test what GitHub has"
   confirm "Continue anyway?" || fail "Aborted"
+}
+
+# Merged PR of someone else (a review): DONE entry in TODO.org. Never fails.
+log_review() {
+  local me
+  if ! me="$(gh api user --jq .login 2>/dev/null)"; then
+    warn "Cannot get your GitHub login: PR #$number not added to TODO.org"
+    return 0
+  fi
+  [ "$author" != "$me" ] || return 0
+  [[ "$url" =~ ^https://github\.com/([^/]+/[^/]+)/pull/ ]] || return 0
+  todo_log_review "${BASH_REMATCH[1]}" "$number" "$title" "$url"
 }
 
 case "$action" in
@@ -182,6 +198,7 @@ case "$action" in
 
     # Asked now: the removal below kills this session and the popup.
     todo_offer_done "$top"
+    log_review
 
     # PR is merged: deleting its branch on GitHub is just cleanup (the PR and
     # its commits stay). May already be gone (auto-delete of head branches).

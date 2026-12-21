@@ -33,6 +33,7 @@ build() { # build <out> <file>... : bash script = libs + script, like nix
 }
 build "$bin/workmux-todo" "$src/workmux-repos.sh" "$src/workmux-todo-lib.sh" "$src/workmux-todo.sh"
 build "$bin/tmux-workmux-review" "$src/workmux-repos.sh" "$src/workmux-review.sh"
+build "$bin/tmux-workmux-finish" "$src/workmux-todo-lib.sh" "$src/workmux-finish.sh"
 
 # --- stubs -------------------------------------------------------------------
 cat >"$bin/tmux" <<'EOF'
@@ -93,8 +94,16 @@ case "$1 $2" in
     printf '%s\n' "${GH_SEARCH_JSON:-[]}"
     ;;
   "api user") echo me ;;
-  # PR #7 of o/r: same-repo branch feat (fields of the --jq filter)
-  "pr view") printf 'OPEN\tfeat\tfalse\to\tMy PR\n' ;;
+  "pr view")
+    if [[ " $* " == *" --json number,"* ]]; then
+      # workmux-finish load_pr: number state head base url author title
+      printf '7\t%s\t%s\tmain\thttps://github.com/o/r/pull/7\t%s\tMy PR\n' \
+        "${GH_PR_STATE:-MERGED}" "$(git rev-parse HEAD)" "${GH_PR_AUTHOR:-alice}"
+    else
+      # PR #7 of o/r: same-repo branch feat (fields of the --jq filter)
+      printf 'OPEN\tfeat\tfalse\to\tMy PR\n'
+    fi
+    ;;
 esac
 EOF
 cat >"$bin/fzf" <<'EOF'
@@ -115,7 +124,7 @@ new_repo() { # new_repo <dir>: git repo on main with one commit
 reset() {
   : >"$LOG"
   unset TMUX_HAS_SESSION WORKMUX_ADD_RC EMACS_OUT EMACS_RC EMACS_ERR EMACS_OUT_FILE CONFIRM \
-    GH_SEARCH_JSON GH_SEARCH_RC
+    GH_SEARCH_JSON GH_SEARCH_RC GH_PR_STATE GH_PR_AUTHOR
   rm -rf "$tmp/r" "$tmp/r__worktrees" "$tmp/c" "$tmp/c__worktrees" "${tmp:?}/home" "$tmp/gh" "$tmp/run"
   new_repo "$tmp/r"
   echo "prompt" >"$tmp/prompt.md"
@@ -272,6 +281,47 @@ test_offer_done_title_special_chars() {
   emacs_answers '"TODO"'
   CONFIRM=n todo_offer_done "$wt"
   assert_log 'confirm Mark "a "b" $c `d`" DONE?'
+}
+
+# --- tests: todo_log_review ---------------------------------------------------
+test_lisp_str_escapes() {
+  assert_eq "$(todo_lisp_str 'a "b" \c $d')" '"a \"b\" \\c $d"'
+}
+
+test_log_review_added() {
+  EMACS_OUT='"added"'
+  export EMACS_OUT
+  todo_log_review o/r 7 'Bump "x" \y' https://github.com/o/r/pull/7
+  assert_log 'emacsclient --eval (my/todo-agent-log-review "o/r" "7" "Bump \"x\" \\y" "https://github.com/o/r/pull/7")'
+  assert_log 'ok Added to TODO.org (DONE): Review PR o/r#7: Bump "x" \y (https://github.com/o/r/pull/7)'
+}
+
+test_log_review_already() {
+  EMACS_OUT='"already"'
+  export EMACS_OUT
+  todo_log_review o/r 7 t https://github.com/o/r/pull/7
+  assert_log 'ok PR #7 already in TODO.org'
+}
+
+test_log_review_conflict() {
+  EMACS_OUT='"conflict"'
+  export EMACS_OUT
+  todo_log_review o/r 7 t https://github.com/o/r/pull/7
+  assert_log 'warn Could not add "Review PR o/r#7: t (https://github.com/o/r/pull/7)" to TODO.org (conflict)'
+}
+
+test_log_review_daemon_down() {
+  local rc=0
+  export EMACS_RC=1
+  todo_log_review o/r 7 t https://github.com/o/r/pull/7 || rc=$?
+  assert_eq "$rc" 0
+  assert_log 'warn Emacs daemon unreachable: add "Review PR o/r#7: t (https://github.com/o/r/pull/7)" to TODO.org by hand'
+}
+
+test_log_review_emacs_error() {
+  export EMACS_RC=1 EMACS_ERR="*ERROR*: Symbol's function definition is void: my/todo-agent--todo-file"
+  todo_log_review o/r 7 t https://github.com/o/r/pull/7
+  assert_log "warn Emacs error: Symbol's function definition is void: my/todo-agent--todo-file (add"
 }
 
 # --- tests: workmux-todo -------------------------------------------------------
@@ -568,6 +618,31 @@ test_review_branch_in_main_checkout() {
   if review <<<""; then fail_test "should fail"; fi
   assert_out "main checkout"
   assert_no_workmux
+}
+
+# --- tests: tmux-workmux-finish merge ------------------------------------------
+# Review worktree of PR #7 (feat), already merged on GitHub (gh stub).
+finish_merge() { # finish_merge: tmux-workmux-finish merge in the worktree, answers yes
+  review_fixture
+  git -C "$rr" worktree add -q "$wt" feat
+  (cd "$wt" && tmux-workmux-finish merge <<<"y") >"$tmp/out" 2>&1
+}
+
+test_finish_merge_logs_review() {
+  export EMACS_OUT='"added"'
+  finish_merge || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log 'emacsclient --eval (my/todo-agent-log-review "o/r" "7" "My PR" "https://github.com/o/r/pull/7")'
+  assert_out "Added to TODO.org (DONE): Review PR o/r#7: My PR"
+  # before the removal, which kills the popup
+  [ "$(log_line 'emacsclient')" -lt "$(log_line 'workmux remove')" ] ||
+    fail_test "logged after removal: $(cat "$LOG")"
+}
+
+test_finish_merge_own_pr_not_logged() {
+  export GH_PR_AUTHOR=me
+  finish_merge || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_no_log 'emacsclient'
+  assert_log 'workmux remove --force feat'
 }
 
 # --- runner --------------------------------------------------------------------
