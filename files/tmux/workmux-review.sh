@@ -1,14 +1,24 @@
 # Check out a GitHub PR in a workmux worktree to review it, then switch to it.
-# Usage: tmux-workmux-review (run in a popup from the prefix X menu)
+# Usage: tmux-workmux-review [--no-agent]  (run in a popup from the prefix X
+#        menu: R = with the review agent, v = --no-agent)
 #
 #   1. PR:   fzf list of the open PRs assigned to me or waiting for my review
-#            (gh search). Typing/pasting a PR URL in the query uses it instead.
+#            (gh search), minus the ones assigned to someone else (see
+#            list_prs). Typing/pasting a PR URL in the query uses it instead.
 #   2. repo: the local clone of the PR's repo, among known_repos
 #            (workmux-repos.sh; matched on the origin remote, no cloning).
-#   3. workmux add --pr with the $PROFILE Pi profile and a review prompt,
-#      or, if the PR already has a worktree, reopen it (no new prompt).
-#      Then switch to its session.
-#   4. tuicr: add a `tuicr` window (after emacs, term, pi) with the PR diff
+#   3. sync: fetch the PR head (pull/N/head on origin, fork PRs included) and
+#      bring a leftover local PR branch (or its worktree) up to date with it:
+#      workmux reuses an existing local branch as is, so a branch kept from
+#      a previous review (typically Renovate's) would show stale code.
+#      Behind: fast-forward. Diverged (force-pushed / rebased): reset after
+#      confirmation (default yes; the old tip is printed and stays in the
+#      reflog). Local commits on top of the PR head, or uncommitted changes
+#      in the worktree: left as is, with a warning.
+#   4. workmux add --pr with the $PROFILE Pi profile and a review prompt
+#      (--no-agent: no prompt, Pi starts idle), or, if the PR already has a
+#      worktree, reopen it (no new prompt). Then switch to its session.
+#   5. tuicr: add a `tuicr` window (after emacs, term, pi) with the PR diff
 #      in tuicr, and focus it. Reopening reuses the window if still there.
 #
 # Esc cancels. Errors keep the popup open.
@@ -16,13 +26,34 @@
 
 PROFILE="opus"
 
-red=$'\033[31m' bold=$'\033[1m' reset=$'\033[0m'
+red=$'\033[31m' green=$'\033[32m' yellow=$'\033[33m' bold=$'\033[1m' reset=$'\033[0m'
 
 fail() {
   printf '\n%s✗ %s%s\n\n%s' "$red" "$*" "$reset" 'Press Enter to close'
   read -r _ || true
   exit 1
 }
+ok() { printf '%s✓ %s%s\n' "$green" "$*" "$reset"; }
+# Warnings pause the popup before switching away (see the end).
+warned=""
+warn() {
+  printf '%s! %s%s\n' "$yellow" "$*" "$reset"
+  warned=1
+}
+# confirm <question> <default y|n>
+confirm() {
+  local hint="[y/N]" answer=""
+  [ "$2" = y ] && hint="[Y/n]"
+  read -rp "$1 $hint " answer || true
+  [[ "${answer:-$2}" == [yY]* ]]
+}
+
+agent=1
+case "${1:-}" in
+  "") ;;
+  --no-agent) agent="" ;;
+  *) fail "Usage: tmux-workmux-review [--no-agent]" ;;
+esac
 
 # path<TAB>owner/repo (lowercase), one line per git repo with a GitHub origin
 list_repos() {
@@ -39,14 +70,22 @@ list_repos() {
 }
 
 # One TSV line per open PR waiting on me: repo, #number, title, author, url
+# review-requested:@me also matches requests to my teams (CODEOWNERS), e.g.
+# every Renovate PR, which Renovate then assigns to one team member: skip PRs
+# assigned to someone other than me or their author (self-assigned human PRs
+# stay). Unassigned ones stay too.
 list_prs() {
-  local q
+  local q me
+  me="$(gh api user --jq .login)" || return 1
   for q in --assignee --review-requested; do
     gh search prs --state open "$q" @me --limit 100 \
-      --json number,title,url,repository,author,isDraft
-  done | jq -rs '
+      --json number,title,url,repository,author,assignees,isDraft
+  done | jq -rs --arg me "$me" '
     add | unique_by(.url) | sort_by(.repository.nameWithOwner, .number)
     | .[]
+    | .author.login as $author
+    | select(.assignees | length == 0
+        or any(.[]; .login == $me or .login == $author))
     | [ .repository.name,
         "#\(.number)",
         ((if .isDraft then "[draft] " else "" end) + .title),
@@ -116,8 +155,92 @@ worktree_of() {
     !found && $0 == "branch " b { print wt; found = 1 }'
 }
 
-# --- 3. create (or reopen) + switch -----------------------------------------
+# --- 3. sync with the PR head -------------------------------------------------
+printf 'Fetching PR #%s…\n' "$number"
+git fetch -q origin "+refs/pull/$number/head" || fail "Cannot fetch PR #$number from origin"
+pr_head="$(git rev-parse --verify -q 'FETCH_HEAD^{commit}')" || fail "No PR head in FETCH_HEAD"
+
+# relation <commit>: same / behind / ahead / diverged, relative to the PR head
+relation() {
+  if [ "$1" = "$pr_head" ]; then
+    echo same
+  elif git merge-base --is-ancestor "$1" "$pr_head"; then
+    echo behind
+  elif git merge-base --is-ancestor "$pr_head" "$1"; then
+    echo ahead
+  else
+    echo diverged
+  fi
+}
+local_only() { git rev-list --count "$pr_head..$1"; }
+short() { git rev-parse --short=12 "$1"; }
+
+# Local branch without a worktree: move the ref (keeps the branch reflog).
+sync_branch() {
+  local cur
+  cur="$(git rev-parse "refs/heads/$branch")"
+  case "$(relation "$cur")" in
+    same) ;;
+    behind)
+      git update-ref -m "tmux-workmux-review: PR #$number head" "refs/heads/$branch" "$pr_head" "$cur"
+      ok "Local branch $branch fast-forwarded to the PR head ($(short "$pr_head"))"
+      ;;
+    ahead) warn "Local branch $branch has $(local_only "$cur") commit(s) on top of the PR head: kept" ;;
+    diverged)
+      warn "Local branch $branch ($(short "$cur")) has diverged from the PR head ($(short "$pr_head")): force-pushed / rebased?"
+      if confirm "Reset $branch to the PR head?" y; then
+        git update-ref -m "tmux-workmux-review: reset to PR #$number head" "refs/heads/$branch" "$pr_head" "$cur"
+        ok "Local branch $branch reset to the PR head (was $(short "$cur"))"
+      else
+        warn "Reviewing the local branch $branch as is"
+      fi
+      ;;
+  esac
+}
+
+# Branch checked out in a worktree: only touch it when clean (untracked files
+# are fine: they survive a fast-forward / reset).
+sync_worktree() {
+  local cur rel
+  cur="$(git -C "$path" rev-parse HEAD)"
+  rel="$(relation "$cur")"
+  [ "$rel" = same ] && return
+  if [ "$rel" = ahead ]; then
+    warn "Worktree has $(local_only "$cur") commit(s) on top of the PR head: kept"
+    return
+  fi
+  if [ -n "$(git -C "$path" status --porcelain --untracked-files=no)" ]; then
+    warn "Worktree has uncommitted changes and is not on the PR head ($(short "$pr_head")): left as is"
+    return
+  fi
+  if [ "$rel" = behind ]; then
+    if git -C "$path" merge -q --ff-only "$pr_head"; then
+      ok "Worktree fast-forwarded to the PR head ($(short "$pr_head"))"
+    else
+      warn "Cannot fast-forward the worktree to the PR head: left as is"
+    fi
+    return
+  fi
+  warn "Worktree ($(short "$cur")) has diverged from the PR head ($(short "$pr_head")): force-pushed / rebased?"
+  if confirm "Reset the worktree to the PR head?" y; then
+    git -C "$path" reset -q --hard "$pr_head" || fail "git reset failed in $path"
+    ok "Worktree reset to the PR head (was $(short "$cur"))"
+  else
+    warn "Reviewing the worktree as is"
+  fi
+}
+
 path="$(worktree_of "$branch")"
+main_wt="$(git worktree list --porcelain | awk '/^worktree / { print substr($0, 10); exit }')"
+[ "$path" != "$main_wt" ] || [ -z "$path" ] ||
+  fail "$branch is checked out in the main checkout $main_wt: switch it to another branch first"
+if [ -n "$path" ]; then
+  sync_worktree
+elif git show-ref -q --verify "refs/heads/$branch"; then
+  sync_branch
+fi
+
+# --- 4. create (or reopen) + switch -----------------------------------------
 if [ -n "$path" ]; then
   # Already being reviewed: reopen it, without sending the prompt again.
   echo "Worktree already exists: $path"
@@ -132,7 +255,10 @@ Review it locally:
 5. Report a verdict (looks good / needs changes / blocked) with findings ranked by severity.
 Do NOT push, comment, approve or merge on GitHub: report back here only."
   # -b: switch ourselves (popup client), whatever workmux's own logic does.
-  workmux add -b -a "$PROFILE" -p "$prompt" --pr "$url" || fail "workmux add failed"
+  # --no-agent: same Pi profile, but idle (no prompt sent).
+  prompt_args=()
+  [ -z "$agent" ] || prompt_args=(-p "$prompt")
+  workmux add -b -a "$PROFILE" "${prompt_args[@]}" --pr "$url" || fail "workmux add failed"
   path="$(worktree_of "$branch")"
   [ -n "$path" ] || fail "Worktree created, but not found for branch $branch"
 fi
@@ -141,7 +267,7 @@ session="$(tmux list-sessions -F '#{session_path}'$'\t''#{session_name}' \
   | awk -F'\t' -v p="$path" '!found && $1 == p { print $2; found = 1 }')"
 [ -n "$session" ] || fail "No tmux session found for $path"
 
-# --- 4. tuicr window ---------------------------------------------------------
+# --- 5. tuicr window ---------------------------------------------------------
 # Typed into a shell (like workmux pane commands): quitting tuicr leaves a
 # normal shell in the worktree instead of closing the window.
 tuicr_win="$(tmux list-windows -t "=$session" -F '#{window_id}'$'\t''#{window_name}' \
@@ -153,6 +279,10 @@ if [ -z "$tuicr_win" ]; then
   tmux send-keys -t "$tuicr_win" "tuicr pr --no-update-check $url" Enter
 fi
 tmux select-window -t "$tuicr_win"
+
+if [ -n "$warned" ]; then
+  read -rp $'\nPress Enter to continue ' _ || true
+fi
 
 # Exact match (=name): workmux session names start with an icon + space.
 tmux switch-client -t "=$session"
