@@ -32,11 +32,17 @@ let
     tuiMode = "regular"; # "regular" | "fullscreen" (default)
   };
 
+  # Private, unmanaged settings (e.g. work skill directories) kept out of this
+  # repo, like ~/.gitconfig-pro. Deep-merged last if present, e.g.:
+  #   { "skills": ["~/work/pro/<org>/<repo>/plugins/<plugin>/skills"] }
+  # Removing a key from it does not remove it from settings.json.
+  privateSettingsFile = "${config.home.homeDirectory}/.pi/agent/settings.private.json";
+
   jqFilter = ''
     def id: (if type == "string" then . else .source end) | sub("@[^@/:]+$"; "");
     ($pkgs | map(id)) as $ids
     | .packages = ([(.packages // [])[] | select(id as $i | $ids | index($i) | not)] + $pkgs)
-    | . * $settings
+    | . * $settings * ($private[0] // {})
   '';
 in
 {
@@ -72,8 +78,11 @@ in
       mkdir -p "$dir"
       [ -f "$file" ] || echo '{}' > "$file"
       tmp="$file.hm-tmp"
+      private="${privateSettingsFile}"
+      [ -f "$private" ] || private=/dev/null
       ${pkgs.jq}/bin/jq --argjson pkgs '${builtins.toJSON piPackages}' \
         --argjson settings '${builtins.toJSON piSettings}' \
+        --slurpfile private "$private" \
         '${jqFilter}' "$file" > "$tmp" && mv "$tmp" "$file"
     fi
   '';
