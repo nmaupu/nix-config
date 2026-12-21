@@ -1,6 +1,5 @@
 # Check out a GitHub PR in a workmux worktree to review it, then switch to it.
-# Usage: tmux-workmux-review [--no-agent]  (run in a popup from the prefix X
-#        menu: R = with the review agent, v = --no-agent)
+# Usage: tmux-workmux-review  (run in a popup from the prefix X menu)
 #
 #   1. PR:   fzf list of the open PRs assigned to me or waiting for my review
 #            (gh search), minus the ones assigned to someone else (see
@@ -15,9 +14,11 @@
 #      confirmation (default yes; the old tip is printed and stays in the
 #      reflog). Local commits on top of the PR head, or uncommitted changes
 #      in the worktree: left as is, with a warning.
-#   4. workmux add --pr with the $PROFILE Pi profile and a review prompt
-#      (--no-agent: no prompt, Pi starts idle), or, if the PR already has a
-#      worktree, reopen it (no new prompt). Then switch to its session.
+#   4. workmux add --pr with the $PROFILE Pi profile and a review prompt,
+#      or, if the PR already has a worktree, reopen it (no new prompt). New
+#      worktree: asks whether to start the review now (default yes); no =
+#      Pi starts idle with the prompt pre-filled in its input, unsent (see
+#      prefill_pi). Then switch to its session.
 #   5. tuicr: add a `tuicr` window (after emacs, term, pi) with the PR diff
 #      in tuicr, and focus it. Reopening reuses the window if still there.
 #
@@ -48,12 +49,36 @@ confirm() {
   [[ "${answer:-$2}" == [yY]* ]]
 }
 
-agent=1
-case "${1:-}" in
-  "") ;;
-  --no-agent) agent="" ;;
-  *) fail "Usage: tmux-workmux-review [--no-agent]" ;;
-esac
+[ "$#" -eq 0 ] || fail "Usage: tmux-workmux-review"
+
+# prefill_pi <session> <text>: type <text> into Pi's input (pi window of the
+# session) without submitting it. workmux types `pi` into a shell there:
+# wait until pi runs with bracketed paste on (its TUI is up and the shell no
+# longer reads the pane, so nothing gets executed), then bracket-paste (-p,
+# -r: newlines kept as is) so newlines stay newlines instead of Enter.
+# Pi shows texts over 10 lines / 1000 chars as a [paste #1 …] marker
+# (expanded when sent).
+prefill_pi() {
+  local pane="" i buf="workmux-review-$$"
+  printf 'Waiting for Pi…\n'
+  for ((i = 0; i < 60; i++)); do
+    pane="$(tmux list-panes -s -t "=$1" \
+      -F '#{pane_id}'$'\t''#{window_name}'$'\t''#{pane_current_command}'$'\t''#{bracket_paste_flag}' |
+      awk -F'\t' '!found && $2 == "pi" && $3 == "pi" && $4 == 1 { print $1; found = 1 }')"
+    [ -n "$pane" ] && break
+    sleep 0.5
+  done
+  if [ -z "$pane" ]; then
+    warn "Pi not ready after 30s: review prompt not pre-filled"
+    return
+  fi
+  if ! printf '%s' "$2" | tmux load-buffer -b "$buf" - ||
+    ! tmux paste-buffer -p -r -d -b "$buf" -t "$pane"; then
+    warn "Cannot paste the review prompt into Pi"
+    return
+  fi
+  ok "Review prompt pre-filled in Pi (not sent)"
+}
 
 # path<TAB>owner/repo (lowercase), one line per git repo with a GitHub origin
 list_repos() {
@@ -241,6 +266,7 @@ elif git show-ref -q --verify "refs/heads/$branch"; then
 fi
 
 # --- 4. create (or reopen) + switch -----------------------------------------
+prefill=""
 if [ -n "$path" ]; then
   # Already being reviewed: reopen it, without sending the prompt again.
   echo "Worktree already exists: $path"
@@ -254,10 +280,14 @@ Review it locally:
 4. Run the repo's build, lint and tests if you can work out how (devenv, Makefile, package scripts, CI workflows...).
 5. Report a verdict (looks good / needs changes / blocked) with findings ranked by severity.
 Do NOT push, comment, approve or merge on GitHub: report back here only."
+  # Asked now that the PR is known. No: same Pi profile, but idle, with the
+  # prompt waiting in its input (pasted once the session exists, below).
+  prompt_args=(-p "$prompt")
+  if ! confirm $'\nStart the review agent now? (no: prompt pre-filled in Pi, not sent)' y; then
+    prompt_args=()
+    prefill="$prompt"
+  fi
   # -b: switch ourselves (popup client), whatever workmux's own logic does.
-  # --no-agent: same Pi profile, but idle (no prompt sent).
-  prompt_args=()
-  [ -z "$agent" ] || prompt_args=(-p "$prompt")
   workmux add -b -a "$PROFILE" "${prompt_args[@]}" --pr "$url" || fail "workmux add failed"
   path="$(worktree_of "$branch")"
   [ -n "$path" ] || fail "Worktree created, but not found for branch $branch"
@@ -266,6 +296,8 @@ fi
 session="$(tmux list-sessions -F '#{session_path}'$'\t''#{session_name}' \
   | awk -F'\t' -v p="$path" '!found && $1 == p { print $2; found = 1 }')"
 [ -n "$session" ] || fail "No tmux session found for $path"
+
+[ -z "$prefill" ] || prefill_pi "$session" "$prefill"
 
 # --- 5. tuicr window ---------------------------------------------------------
 # Typed into a shell (like workmux pane commands): quitting tuicr leaves a

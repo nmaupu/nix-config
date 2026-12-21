@@ -43,6 +43,9 @@ case "${1:-}" in
   # one session per worktree of the current repo
   list-sessions) git worktree list --porcelain | awk '/^worktree / { print substr($0, 10) "\tsess" }' ;;
   new-window) echo @1 ;;
+  # pane_id, window_name, pane_current_command, bracket_paste_flag
+  list-panes) printf '%%9\tpi\tpi\t1\n' ;;
+  load-buffer) cat >"$(dirname "$LOG")/tmux-buffer" ;;
 esac
 exit 0
 EOF
@@ -397,11 +400,33 @@ test_review_branch_ahead_kept() {
   assert_out "on top of the PR head"
 }
 
-test_review_no_agent() {
+test_review_agent_yes() {
   review_fixture
-  review --no-agent </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  review <<<"y" || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "workmux add -b -a opus -p You are in a git worktree checked out on PR #7"
+  assert_no_log "tmux paste-buffer"
+}
+
+test_review_agent_no_prefills_prompt() {
+  review_fixture
+  review <<<"n" || fail_test "rc $?: $(cat "$tmp/out")"
   assert_log "workmux add -b -a opus --pr https://github.com/o/r/pull/7"
-  assert_no_log " -p "
+  assert_no_log " -p You are"
+  assert_log "tmux paste-buffer -p -r -d -b workmux-review-"
+  assert_log "-t %9"
+  grep -qF 'checked out on PR #7 (https://github.com/o/r/pull/7): "My PR"' "$tmp/tmux-buffer" ||
+    fail_test "buffer: $(cat "$tmp/tmux-buffer")"
+  # pasted before leaving the popup
+  [ "$(log_line 'tmux paste-buffer')" -lt "$(log_line 'tmux switch-client')" ] ||
+    fail_test "paste after switch: $(cat "$LOG")"
+}
+
+test_review_existing_worktree_no_agent_question() {
+  review_fixture
+  git -C "$rr" worktree add -q "$wt" feat
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "workmux open feat"
+  assert_no_log "tmux paste-buffer"
 }
 
 pr_json() { # pr_json <number> <author> [assignee...]: one gh search prs hit
@@ -426,7 +451,7 @@ test_review_list_skips_prs_assigned_to_others() {
 
 test_review_bad_arg() {
   review_fixture
-  if review --nope </dev/null; then fail_test "should fail"; fi
+  if review --no-agent </dev/null; then fail_test "should fail"; fi
   assert_no_log "workmux add"
 }
 
