@@ -77,7 +77,8 @@ let
   # out with workmux add --pr (leftover local branch synced with the PR head
   # first) and a review prompt for Pi (sent now, or left unsent in Pi's input:
   # asked after the pick), plus a focused
-  # tuicr window showing the PR diff.
+  # tuicr window showing the PR diff. ctrl-o in the PR list: open the PR in
+  # the browser instead (no worktree).
   # gh is not pinned: the one on PATH carries the user's auth (keyring).
   workmux-review = pkgs.writeShellApplication {
     name = "tmux-workmux-review";
