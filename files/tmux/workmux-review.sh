@@ -4,6 +4,10 @@
 #   1. PR:   fzf list of the open PRs assigned to me or waiting for my review
 #            (gh search), minus the ones assigned to someone else (see
 #            list_prs). Typing/pasting a PR URL in the query uses it instead.
+#            The list is cached $PR_LIST_TTL seconds (gh search is slow);
+#            ctrl-r in fzf refreshes it.
+#            (--list-prs, internal: refresh the cache and print the list,
+#            for that ctrl-r binding.)
 #   2. repo: the local clone of the PR's repo, among known_repos
 #            (workmux-repos.sh; matched on the origin remote, no cloning).
 #   3. sync: fetch the PR head (pull/N/head on origin, fork PRs included) and
@@ -26,6 +30,9 @@
 # gh is not pinned: the one on PATH carries the user's auth (keyring).
 
 PROFILE="opus"
+PR_LIST_TTL=300
+pr_cache_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/tmux-workmux-review"
+pr_cache="$pr_cache_dir/prs.tsv"
 
 red=$'\033[31m' green=$'\033[32m' yellow=$'\033[33m' bold=$'\033[1m' reset=$'\033[0m'
 
@@ -49,7 +56,12 @@ confirm() {
   [[ "${answer:-$2}" == [yY]* ]]
 }
 
-[ "$#" -eq 0 ] || fail "Usage: tmux-workmux-review"
+list_only=""
+case "$*" in
+  "") ;;
+  --list-prs) list_only=1 ;;
+  *) fail "Usage: tmux-workmux-review" ;;
+esac
 
 # prefill_pi <session> <text>: type <text> into Pi's input (pi window of the
 # session) without submitting it. workmux types `pi` into a shell there:
@@ -102,9 +114,11 @@ list_repos() {
 list_prs() {
   local q me
   me="$(gh api user --jq .login)" || return 1
+  # exit: leaves the loop's pipeline subshell, failing the pipeline (pipefail)
+  # instead of caching a half list.
   for q in --assignee --review-requested; do
     gh search prs --state open "$q" @me --limit 100 \
-      --json number,title,url,repository,author,assignees,isDraft
+      --json number,title,url,repository,author,assignees,isDraft || exit 1
   done | jq -rs --arg me "$me" '
     add | unique_by(.url) | sort_by(.repository.nameWithOwner, .number)
     | .[]
@@ -119,20 +133,57 @@ list_prs() {
     | @tsv'
 }
 
+# refresh_prs: list_prs into $pr_cache, atomically; untouched on failure.
+refresh_prs() {
+  local tmp="$pr_cache.$$"
+  mkdir -p "$pr_cache_dir" || return 1
+  if list_prs >"$tmp" && mv -f "$tmp" "$pr_cache"; then
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+
+# Age of $pr_cache in seconds, nothing if there is none.
+pr_cache_age() {
+  local mtime
+  mtime="$(stat -c %Y "$pr_cache" 2>/dev/null)" || return 0
+  echo $(($(date +%s) - mtime))
+}
+
 pr_url_re='^https://github\.com/([^/]+/[^/]+)/pull/([0-9]+)'
 
 # awk filters below read their whole input (no `exit`): an early exit would
 # SIGPIPE the producer, and pipefail + errexit would then kill the script.
 
 # --- 1. PR -------------------------------------------------------------------
-printf 'Fetching PRs waiting for me…\n'
-prs="$(list_prs)" || fail "gh search prs failed (gh auth status?)"
+# fzf's ctrl-r: on failure, keep showing the last list rather than nothing
+# (stderr would garble fzf's screen).
+if [ -n "$list_only" ]; then
+  refresh_prs 2>/dev/null || true
+  cat "$pr_cache" 2>/dev/null || true
+  exit 0
+fi
+
+header='Enter: review the selected PR, or the PR URL pasted in the query · ctrl-r: refresh'
+age="$(pr_cache_age)"
+if [ -n "$age" ] && [ "$age" -ge 0 ] && [ "$age" -lt "$PR_LIST_TTL" ]; then
+  list_header="$header"$'\n'"PR list from $((age / 60)) min ago"
+else
+  printf 'Fetching PRs waiting for me…\n'
+  refresh_prs || fail "gh search prs failed (gh auth status?)"
+  list_header="$header"
+fi
+prs="$(cat "$pr_cache")" || fail "Cannot read $pr_cache"
 
 # --print-query: line 1 = query, line 2 = selection (absent when nothing matches)
+# ctrl-r: this script again ("$0": its absolute path, as run from tmux or
+# PATH) with --list-prs. reload:/change-header: take the rest of the string.
 set +e
 out="$(printf '%s' "$prs" | fzf --reverse --print-query \
   --delimiter=$'\t' --with-nth=1..4 \
-  --header 'Enter: review the selected PR, or the PR URL pasted in the query' \
+  --header "$list_header" \
+  --bind "ctrl-r:reload($0 --list-prs)+change-header:$header" \
   --prompt 'PR> ')"
 rc=$?
 set -e
