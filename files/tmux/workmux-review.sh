@@ -2,8 +2,9 @@
 # Usage: tmux-workmux-review  (run in a popup from the prefix X menu)
 #
 #   1. PR:   fzf list of the open PRs assigned to me or waiting for my review
-#            (gh search), minus the ones assigned to someone else (see
-#            list_prs). Typing/pasting a PR URL in the query uses it instead.
+#            (gh search), minus the ones assigned to someone else and the
+#            Renovate ones not assigned to me (see list_prs).
+#            Typing/pasting a PR URL in the query uses it instead.
 #            The list is cached $PR_LIST_TTL seconds (gh search is slow);
 #            ctrl-r in fzf refreshes it.
 #            (--list-prs, internal: refresh the cache and print the list,
@@ -108,9 +109,11 @@ list_repos() {
 
 # One TSV line per open PR waiting on me: repo, #number, title, author, url
 # review-requested:@me also matches requests to my teams (CODEOWNERS), e.g.
-# every Renovate PR, which Renovate then assigns to one team member: skip PRs
-# assigned to someone other than me or their author (self-assigned human PRs
-# stay). Unassigned ones stay too.
+# every Renovate PR, which Renovate then assigns to one team member:
+# - Renovate PRs (author login contains "renovate"): only the ones assigned
+#   to me; unassigned ones are skipped too.
+# - other PRs: skip the ones assigned to someone other than me or their
+#   author (self-assigned human PRs stay). Unassigned ones stay.
 list_prs() {
   local q me
   me="$(gh api user --jq .login)" || return 1
@@ -123,8 +126,11 @@ list_prs() {
     add | unique_by(.url) | sort_by(.repository.nameWithOwner, .number)
     | .[]
     | .author.login as $author
-    | select(.assignees | length == 0
-        or any(.[]; .login == $me or .login == $author))
+    | select(if $author | test("renovate"; "i")
+        then any(.assignees[]; .login == $me)
+        else (.assignees | length == 0
+          or any(.[]; .login == $me or .login == $author))
+        end)
     | [ .repository.name,
         "#\(.number)",
         ((if .isDraft then "[draft] " else "" end) + .title),

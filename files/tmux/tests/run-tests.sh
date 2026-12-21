@@ -502,12 +502,15 @@ pr_json() { # pr_json <number> <author> [assignee...]: one gh search prs hit
 
 test_review_list_skips_prs_assigned_to_others() {
   review_fixture
+  # Renovate PRs: only the ones assigned to me (#2, #6), never unassigned (#3)
   GH_SEARCH_JSON="$(jq -s . <(pr_json 1 'renovate[bot]' other) \
     <(pr_json 2 'renovate[bot]' me) <(pr_json 3 'renovate[bot]') \
-    <(pr_json 4 alice alice) <(pr_json 5 bob other me))"
+    <(pr_json 4 alice alice) <(pr_json 5 bob other me) \
+    <(pr_json 6 'renovate[bot]' other me) <(pr_json 7 carol) \
+    <(pr_json 8 'renovate[bot]' 'renovate[bot]'))"
   export GH_SEARCH_JSON
   review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
-  assert_eq "$(cut -f2 "$tmp/fzf-in" | tr '\n' ' ')" "#2 #3 #4 #5 "
+  assert_eq "$(cut -f2 "$tmp/fzf-in" | tr '\n' ' ')" "#2 #4 #5 #6 #7 "
 }
 
 test_review_list_cached() {
