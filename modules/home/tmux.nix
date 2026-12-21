@@ -72,7 +72,8 @@ let
     text = withLibs [ libs.repos ] ../../files/tmux/workmux-open.sh;
   };
 
-  # prefix X menu entry: pick a PR waiting for me (or paste its URL), check it
+  # prefix X menu entry: pick a PR waiting for me (list cached 5 min, ctrl-r
+  # refreshes it; or paste its URL), check it
   # out with workmux add --pr (leftover local branch synced with the PR head
   # first) and a review prompt for Pi (sent now, or left unsent in Pi's input:
   # asked after the pick), plus a focused

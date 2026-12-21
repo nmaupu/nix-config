@@ -88,7 +88,10 @@ cat >"$bin/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "gh $*" >>"$LOG"
 case "$1 $2" in
-  "search prs") printf '%s\n' "${GH_SEARCH_JSON:-[]}" ;;
+  "search prs")
+    [ "${GH_SEARCH_RC:-0}" = 0 ] || exit "$GH_SEARCH_RC"
+    printf '%s\n' "${GH_SEARCH_JSON:-[]}"
+    ;;
   "api user") echo me ;;
   # PR #7 of o/r: same-repo branch feat (fields of the --jq filter)
   "pr view") printf 'OPEN\tfeat\tfalse\to\tMy PR\n' ;;
@@ -96,6 +99,7 @@ esac
 EOF
 cat >"$bin/fzf" <<'EOF'
 #!/usr/bin/env bash
+echo "fzf $*" >>"$LOG"
 cat >"$(dirname "$LOG")/fzf-in"
 # --print-query: the PR URL typed as query, no selection
 echo https://github.com/o/r/pull/7
@@ -110,8 +114,9 @@ new_repo() { # new_repo <dir>: git repo on main with one commit
 
 reset() {
   : >"$LOG"
-  unset TMUX_HAS_SESSION WORKMUX_ADD_RC EMACS_OUT EMACS_RC EMACS_ERR EMACS_OUT_FILE CONFIRM
-  rm -rf "$tmp/r" "$tmp/r__worktrees" "$tmp/c" "$tmp/c__worktrees" "${tmp:?}/home" "$tmp/gh"
+  unset TMUX_HAS_SESSION WORKMUX_ADD_RC EMACS_OUT EMACS_RC EMACS_ERR EMACS_OUT_FILE CONFIRM \
+    GH_SEARCH_JSON GH_SEARCH_RC
+  rm -rf "$tmp/r" "$tmp/r__worktrees" "$tmp/c" "$tmp/c__worktrees" "${tmp:?}/home" "$tmp/gh" "$tmp/run"
   new_repo "$tmp/r"
   echo "prompt" >"$tmp/prompt.md"
 }
@@ -134,6 +139,8 @@ fail_test() {
 assert_eq() { [ "$1" = "$2" ] || fail_test "expected [$2], got [$1]"; }
 assert_log() { grep -qF -- "$1" "$LOG" || fail_test "log lacks [$1]: $(cat "$LOG")"; }
 assert_no_log() { ! grep -qF -- "$1" "$LOG" || fail_test "log has [$1]"; }
+# no workmux call (fzf's line mentions tmux-workmux-review)
+assert_no_workmux() { ! grep -q '^workmux ' "$LOG" || fail_test "workmux called: $(cat "$LOG")"; }
 log_line() { grep -nF -- "$1" "$LOG" | head -1 | cut -d: -f1; }
 
 # --- tests: link + emacs lib ---------------------------------------------------
@@ -348,9 +355,13 @@ pr_commit() { # pr_commit <parent> <msg>: push a new PR #7 head, print its sha
   git -C "$rr" push -q -f origin "$sha:refs/heads/feat" "$sha:refs/pull/7/head"
   printf '%s\n' "$sha"
 }
+# PR list cache under $XDG_RUNTIME_DIR (wiped by reset)
+export XDG_RUNTIME_DIR="$tmp/run"
+pr_cache="$tmp/run/tmux-workmux-review/prs.tsv"
 review() { # review [args]: tmux-workmux-review, stdin = answers to prompts
   (cd / && HOME="$tmp/home" tmux-workmux-review "$@") >"$tmp/out" 2>&1
 }
+searches() { grep -c '^gh search prs' "$LOG" || true; }
 assert_out() { grep -qF -- "$1" "$tmp/out" || fail_test "output lacks [$1]: $(cat "$tmp/out")"; }
 
 test_review_new_branch() {
@@ -449,6 +460,71 @@ test_review_list_skips_prs_assigned_to_others() {
   assert_eq "$(cut -f2 "$tmp/fzf-in" | tr '\n' ' ')" "#2 #3 #4 #5 "
 }
 
+test_review_list_cached() {
+  review_fixture
+  GH_SEARCH_JSON="$(jq -s . <(pr_json 1 alice))"
+  export GH_SEARCH_JSON
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(searches)" 2 # --assignee + --review-requested
+  assert_eq "$(cut -f2 "$pr_cache")" "#1"
+  # Second run within the TTL: served from the cache, even if gh changed.
+  GH_SEARCH_JSON="$(jq -s . <(pr_json 2 alice))"
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(searches)" 2
+  assert_eq "$(cut -f2 "$tmp/fzf-in")" "#1"
+  assert_log "min ago" # cache age in the fzf header
+}
+
+test_review_list_cache_expired() {
+  review_fixture
+  GH_SEARCH_JSON="$(jq -s . <(pr_json 1 alice))"
+  export GH_SEARCH_JSON
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  touch -d '6 minutes ago' "$pr_cache" || fail_test "no cache"
+  GH_SEARCH_JSON="$(jq -s . <(pr_json 2 alice))"
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(searches)" 4
+  assert_eq "$(cut -f2 "$tmp/fzf-in")" "#2"
+}
+
+test_review_list_search_failure_not_cached() {
+  review_fixture
+  export GH_SEARCH_RC=1
+  if review </dev/null; then fail_test "should fail"; fi
+  assert_out "gh search prs failed"
+  [ ! -e "$pr_cache" ] || fail_test "failed search cached"
+  assert_no_workmux
+}
+
+test_review_fzf_refresh_binding() {
+  review_fixture
+  review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_log "ctrl-r:reload($bin/tmux-workmux-review --list-prs)"
+}
+
+test_review_list_prs_refreshes() {
+  review_fixture
+  mkdir -p "$(dirname "$pr_cache")"
+  printf 'old\n' >"$pr_cache" # fresh, but ignored
+  GH_SEARCH_JSON="$(jq -s . <(pr_json 3 alice))"
+  export GH_SEARCH_JSON
+  review --list-prs </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(cut -f2 "$tmp/out")" "#3"
+  assert_eq "$(cut -f2 "$pr_cache")" "#3"
+  assert_no_log "fzf"
+  assert_no_workmux
+}
+
+test_review_list_prs_failure_keeps_cache() {
+  review_fixture
+  mkdir -p "$(dirname "$pr_cache")"
+  printf 'o\t#1\tt\t(a)\turl\n' >"$pr_cache"
+  export GH_SEARCH_RC=1
+  review --list-prs </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(cut -f2 "$tmp/out")" "#1" # last list, rather than nothing
+  assert_eq "$(cut -f2 "$pr_cache")" "#1"
+}
+
 test_review_bad_arg() {
   review_fixture
   if review --no-agent </dev/null; then fail_test "should fail"; fi
@@ -491,7 +567,7 @@ test_review_branch_in_main_checkout() {
   git -C "$rr" checkout -q feat
   if review <<<""; then fail_test "should fail"; fi
   assert_out "main checkout"
-  assert_no_log "workmux"
+  assert_no_workmux
 }
 
 # --- runner --------------------------------------------------------------------
