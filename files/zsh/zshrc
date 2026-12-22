@@ -90,6 +90,9 @@ alias vi="nvim"
 alias s="nvim + ~/.scratchpad"
 alias history="fc -il 1"
 alias emacs="$HOME/.local/bin/doom-emacs"
+# e [file...]: standalone terminal emacs on the given file(s), or on the cwd
+# (`command` skips the emacs alias above, i.e. the daemon client)
+function e { command emacs -nw "${@:-.}" }
 alias doom="$HOME/.config/emacs/bin/doom"
 alias k="kubectl"
 alias wm="workmux"
