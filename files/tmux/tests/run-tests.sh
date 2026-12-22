@@ -34,6 +34,7 @@ build() { # build <out> <file>... : bash script = libs + script, like nix
 build "$bin/workmux-todo" "$src/workmux-repos.sh" "$src/workmux-todo-lib.sh" "$src/workmux-todo.sh"
 build "$bin/tmux-workmux-review" "$src/workmux-repos.sh" "$src/workmux-review.sh"
 build "$bin/tmux-workmux-finish" "$src/workmux-todo-lib.sh" "$src/workmux-finish.sh"
+build "$bin/workmux-tuicr" "$src/workmux-tuicr.sh"
 
 # --- stubs -------------------------------------------------------------------
 cat >"$bin/tmux" <<'EOF'
@@ -113,7 +114,16 @@ cat >"$(dirname "$LOG")/fzf-in"
 # --print-query: the PR URL typed as query, no selection
 echo https://github.com/o/r/pull/7
 EOF
-chmod +x "$bin"/tmux "$bin"/workmux "$bin"/emacsclient "$bin"/gh "$bin"/fzf
+cat >"$bin/tuicr" <<'EOF'
+#!/usr/bin/env bash
+echo "tuicr $*" >>"$LOG"
+# TUICR_COMMIT: commit everything before quitting (tree clean again)
+if [ -n "${TUICR_COMMIT:-}" ]; then
+  git add -A && git commit -q -m wip
+fi
+exit "${TUICR_RC:-0}"
+EOF
+chmod +x "$bin"/tmux "$bin"/workmux "$bin"/emacsclient "$bin"/gh "$bin"/fzf "$bin"/tuicr
 
 # --- fixtures ----------------------------------------------------------------
 new_repo() { # new_repo <dir>: git repo on main with one commit
@@ -124,7 +134,7 @@ new_repo() { # new_repo <dir>: git repo on main with one commit
 reset() {
   : >"$LOG"
   unset TMUX_HAS_SESSION WORKMUX_ADD_RC EMACS_OUT EMACS_RC EMACS_ERR EMACS_OUT_FILE CONFIRM \
-    GH_SEARCH_JSON GH_SEARCH_RC GH_PR_STATE GH_PR_AUTHOR
+    GH_SEARCH_JSON GH_SEARCH_RC GH_PR_STATE GH_PR_AUTHOR TUICR_COMMIT TUICR_RC
   rm -rf "$tmp/r" "$tmp/r__worktrees" "$tmp/c" "$tmp/c__worktrees" "${tmp:?}/home" "$tmp/gh" "$tmp/run"
   new_repo "$tmp/r"
   echo "prompt" >"$tmp/prompt.md"
@@ -423,6 +433,9 @@ test_review_new_branch() {
   review </dev/null || fail_test "rc $?: $(cat "$tmp/out")"
   assert_log "workmux add -b -a opus -p You are in a git worktree checked out on PR #7"
   assert_eq "$(git -C "$wt" rev-parse HEAD)" "$v1"
+  # own window: the workmux `tuicr` one shows local changes
+  assert_log "-n tuicr-pr -c $wt"
+  assert_log "tuicr pr --no-update-check https://github.com/o/r/pull/7"
   assert_log "tmux switch-client -t =sess"
 }
 
@@ -706,6 +719,62 @@ test_finish_merge_own_pr_not_logged() {
   finish_merge || fail_test "rc $?: $(cat "$tmp/out")"
   assert_no_log 'emacsclient'
   assert_log 'workmux remove --force feat'
+}
+
+# --- tests: workmux-tuicr -----------------------------------------------------
+# In $tmp/r (clean). Polls fast; timeout bounds the endless wait loop.
+export WORKMUX_TUICR_POLL=0.1
+tuicr_calls() { grep -c '^tuicr ' "$LOG" || true; }
+
+test_tuicr_waits_for_first_change() {
+  (cd "$tmp/r" && timeout 5 workmux-tuicr </dev/null) >"$tmp/out" 2>&1 &
+  local pid=$!
+  sleep 0.5
+  assert_eq "$(tuicr_calls)" 0
+  assert_out "No local changes in $tmp/r yet"
+  echo x >"$tmp/r/new-file"
+  # tuicr quits, tree still dirty: Enter prompt, EOF on stdin ends it
+  wait "$pid" || fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(tuicr_calls)" 1
+  assert_log "tuicr -w"
+  assert_out "tuicr exited (0). Enter: reopen it"
+}
+
+test_tuicr_reopens_on_enter() {
+  echo x >"$tmp/r/new-file"
+  export TUICR_RC=1
+  (cd "$tmp/r" && timeout 5 workmux-tuicr <<<"") >"$tmp/out" 2>&1 ||
+    fail_test "rc $?: $(cat "$tmp/out")"
+  assert_eq "$(tuicr_calls)" 2
+  assert_out "tuicr exited (1)"
+}
+
+test_tuicr_waits_again_when_clean() {
+  echo x >"$tmp/r/new-file"
+  export TUICR_COMMIT=1
+  local rc=0
+  (cd "$tmp/r" && timeout 1 workmux-tuicr </dev/null) >"$tmp/out" 2>&1 || rc=$?
+  # still waiting when killed, no Enter prompt
+  assert_eq "$rc" 124
+  assert_eq "$(tuicr_calls)" 1
+  assert_out "No local changes in $tmp/r yet"
+  if grep -qF "Enter: reopen" "$tmp/out"; then fail_test "prompted: $(cat "$tmp/out")"; fi
+}
+
+test_tuicr_not_a_repo() {
+  mkdir -p "$tmp/home"
+  if (cd "$tmp/home" && GIT_CEILING_DIRECTORIES="$tmp" timeout 5 workmux-tuicr) >"$tmp/out" 2>&1; then
+    fail_test "expected a failure"
+  fi
+  assert_out "workmux-tuicr: not in a git work tree"
+  assert_eq "$(tuicr_calls)" 0
+}
+
+test_tuicr_rejects_arguments() {
+  if (cd "$tmp/r" && workmux-tuicr -r main) >"$tmp/out" 2>&1; then
+    fail_test "expected a failure"
+  fi
+  assert_out "usage: workmux-tuicr"
 }
 
 # --- runner --------------------------------------------------------------------

@@ -28,8 +28,9 @@
 #      worktree: asks whether to start the review now (default yes); no =
 #      Pi starts idle with the prompt pre-filled in its input, unsent (see
 #      prefill_pi). Then switch to its session.
-#   5. tuicr: add a `tuicr` window (after emacs, term, pi) with the PR diff
-#      in tuicr, and focus it. Reopening reuses the window if still there.
+#   5. tuicr: add a `tuicr-pr` window (after the workmux ones: emacs, term,
+#      pi, tuicr = local changes) with the PR diff in tuicr, and focus it.
+#      Reopening reuses the window if still there.
 #
 # Esc cancels. Errors keep the popup open.
 # gh is not pinned: the one on PATH carries the user's auth (keyring).
@@ -407,15 +408,15 @@ session="$(tmux list-sessions -F '#{session_path}'$'\t''#{session_name}' \
 
 [ -z "$prefill" ] || prefill_pi "$session" "$prefill"
 
-# --- 5. tuicr window ---------------------------------------------------------
+# --- 5. tuicr-pr window ------------------------------------------------------
 # Typed into a shell (like workmux pane commands): quitting tuicr leaves a
 # normal shell in the worktree instead of closing the window.
 tuicr_win="$(tmux list-windows -t "=$session" -F '#{window_id}'$'\t''#{window_name}' \
-  | awk -F'\t' '!found && $2 == "tuicr" { print $1; found = 1 }')"
+  | awk -F'\t' '!found && $2 == "tuicr-pr" { print $1; found = 1 }')"
 if [ -z "$tuicr_win" ]; then
-  # Trailing colon: next free index in the session, i.e. after pi.
-  tuicr_win="$(tmux new-window -d -P -F '#{window_id}' -t "=$session:" -n tuicr -c "$path")" ||
-    fail "Cannot create the tuicr window"
+  # Trailing colon: next free index in the session, i.e. after tuicr.
+  tuicr_win="$(tmux new-window -d -P -F '#{window_id}' -t "=$session:" -n tuicr-pr -c "$path")" ||
+    fail "Cannot create the tuicr-pr window"
   tmux send-keys -t "$tuicr_win" "tuicr pr --no-update-check $url" Enter
 fi
 tmux select-window -t "$tuicr_win"

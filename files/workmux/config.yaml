@@ -41,6 +41,14 @@ windows:
     panes:
       # <agent> = profile from `workmux add -a <profile>` (see `wma`).
       - command: "<agent>"
+  - name: tuicr
+    panes:
+      # Local review of the worktree's uncommitted changes (`tuicr -w`),
+      # following them live (diff watch, ~/.config/tuicr/config.toml).
+      # workmux-tuicr (modules/home/tmux.nix) waits for a first change (tuicr
+      # -w exits on a clean tree) and keeps tuicr open. Ctrl-C while it
+      # waits: plain shell. PR reviews get their own `tuicr-pr` window.
+      - command: workmux-tuicr
 
 agents:
   opus-fast:
