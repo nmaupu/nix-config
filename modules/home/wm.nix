@@ -1,7 +1,12 @@
 # xmonad session: ~/.xsession, xmonad config + scripts, polybar, picom, dunst,
 # rofi/dmenu, greenclip, screen lock. xmonad itself (with ghc + contrib) comes
 # from the NixOS module (modules/nixos/desktop.nix).
-{ pkgs, config, ... }:
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}:
 
 let
   # Read by both the daemon and `greenclip print` (rofi, mod+v).
@@ -19,6 +24,21 @@ let
       blacklisted_applications = [ ];
       static_history = [ ];
     };
+  };
+
+  # xss-lock's locker: xsecurelock + fingerprint verifier, both usable at the
+  # same time (details in the script).
+  lockWithFingerprint = pkgs.writeShellApplication {
+    name = "xsecurelock-fingerprint";
+    runtimeInputs = with pkgs; [
+      xsecurelock
+      fprintd
+      xdotool
+      coreutils
+    ];
+    # no errexit / pipefail: wait and kill return non-zero on purpose
+    bashOptions = [ "nounset" ];
+    text = builtins.readFile ../../files/xsession/xsecurelock-fingerprint.sh;
   };
 in
 {
@@ -74,53 +94,26 @@ in
   };
 
   # ~/.xsession (Guix: files/xsession/.xsession), run by the "home-manager"
-  # session declared in modules/nixos/desktop.nix.
+  # session declared in modules/nixos/desktop.nix. Its body is
+  # files/xsession/init.sh.
   xsession = {
     enable = true;
     windowManager.command = "xmonad";
-    initExtra = ''
-      exec >> $HOME/.xsession.log 2>> $HOME/.xsession.err
-      echo "xsession : $(date)"
-      echo 1>&2 "xsession : $(date)"
-
-      # Adding missing resolution for C49RG90 wide monitor
-      xrandr --newmode "4096x1440_30.00" 234.17 4096 4288 4712 5328 1440 1441 1444 1465 -HSync +Vsync
-      xrandr --newmode "5120x1440_30.00" 292.75  5120 5360 5888 6656  1440 1443 1453 1468 -hsync +vsync
-      xrandr --addmode DP-1-1 "4096x1440_30.00"
-      xrandr --addmode DP-1-1 "5120x1440_30.00"
-      xrandr --addmode HDMI-1 "5120x1440_30.00"
-      xrandr --addmode HDMI-1 "4096x1440_30.00"
-
-      # Paint the root window, otherwise the last closed window stays "ghosted"
-      # on screen (nothing redraws the empty root). Colour = colBG in xmonad.hs.
-      xsetroot -solid '#0f0f0f' -cursor_name left_ptr
-
-      mkdir -p ~/.logs
-
-      # Display hotplug (dock, ultrawide coming back from sleep): never stay
-      # without a screen. Logs to ~/.logs/switch-to-screen.log
-      "$HOME/.config/xmonad/scripts/switch-to-screen.sh" watch &
-
-      ## systray programs
-      pasystray &>~/.logs/pasystray.log &
-      blueman-applet &>~/.logs/blueman-applet.log &
-      telegram-desktop -startintray &>~/.logs/telegram-desktop.log &
-      1password --silent &>~/.logs/1password.log &
-      slack --startup &
-
-      # Screen lock
-      xset s 180 10
-      XSECURELOCK_COMPOSITE_OBSCURER=0 \
-          XSECURELOCK_SHOW_HOSTNAME=0 \
-          XSECURELOCK_SHOW_USERNAME=0 \
-          XSECURELOCK_PASSWORD_PROMPT=cursor \
-          XSECURELOCK_SHOW_DATETIME=1 \
-          xss-lock -n "${pkgs.xsecurelock}/libexec/xsecurelock/dimmer" -l -- xsecurelock &
-
-      # Keyboard layout (qwerty-fr, CapsLock = Escape, Shift+Escape = ~) is set
-      # at the X server level: services.xserver.xkb in modules/nixos/desktop.nix
-    '';
+    # Store paths substituted into the file's placeholders
+    initExtra =
+      builtins.replaceStrings
+        [ "@dimmer@" "@locker@" ]
+        [
+          "${pkgs.xsecurelock}/libexec/xsecurelock/dimmer"
+          (lib.getExe lockWithFingerprint)
+        ]
+        (builtins.readFile ../../files/xsession/init.sh);
   };
+
+  # Polkit authentication agent: xmonad has none, so 1Password's "Unlock using
+  # system authentication" failed (FailedSystemAuthenticationChallenge). Shows
+  # the password / fingerprint prompt (modules/nixos/fingerprint.nix).
+  services.polkit-gnome.enable = true;
 
   # Guix home shepherd services
   systemd.user.services.greenclip = {

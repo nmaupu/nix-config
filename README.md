@@ -6,7 +6,7 @@ NixOS + Home Manager configuration (flake), ported from the Guix setup in
 ```
 flake.nix                 inputs (nixpkgs unstable, home-manager, disko, nixos-hardware), hosts
 hosts/nmaupu-laptop/      host: hardware, disk layout (disko)
-modules/nixos/            system: base, desktop (X11/SDDM/xmonad), audio, services, virtualisation, 1password
+modules/nixos/            system: base, desktop (X11/SDDM/xmonad), audio, services, virtualisation, 1password, fingerprint
 modules/home/             user: base, shells, git, tmux, wm, emacs, dev, k8s, pi, work (toggle)
 pkgs/                     packages missing from nixpkgs (overlay)
 files/                    dotfiles linked by home-manager
@@ -33,7 +33,8 @@ Notes:
 - Flakes only see git-tracked files: `git add` new files before rebuilding.
 - `xmonad.hs` changes: `update-home`, then `mod+ctrl+r` to recompile and reload
   (xmonad's default `mod+q` is rebound to "view screen 1").
-- `.xsession` changes (modules/home/wm.nix): `update-home`, then log out/in.
+- `.xsession` changes (files/xsession/init.sh, modules/home/wm.nix):
+  `update-home`, then log out/in.
 - Check without switching: `nix flake check`.
 - `guix locate` → `nix-locate bin/foo`, run without installing: `, foo`
   (nix-index-database + comma, `modules/home/base.nix`).
@@ -126,7 +127,41 @@ see [docs/MIGRATION.md](docs/MIGRATION.md).
    # krew plugins: ~/.krew (manual, as before)
    # private files not managed here: ~/.gitconfig-pro, ~/.zshrc.d/*, ~/.kube/conf.d/*,
    # ~/.config/workmux/review-ignored-repos (owner/repo hidden from the review-PR list)
+   # fingerprints: see "Fingerprint" below
    ```
+
+## Fingerprint
+
+The power-button reader (Synaptics `06cb:0123`, stock libfprint) works for:
+
+- the screen lock: finger and password both work at any time, a touch
+  unlocks without pressing a key. A `fprintd-verify` loop runs next to
+  xsecurelock (`files/xsession/xsecurelock-fingerprint.sh`), xsecurelock's
+  PAM service is password only.
+- polkit prompts, i.e. 1Password's "Unlock using system authentication"
+  (Settings > Security), shown by the polkit-gnome agent started with the
+  session (`modules/home/wm.nix`). PAM, so one after the other: finger
+  first, password after 10s or 3 bad reads (unknown finger).
+
+SDDM login (gnome-keyring), sudo, su and TTYs stay password only
+(`modules/nixos/fingerprint.nix`).
+
+Enroll once (stored in `/var/lib/fprint`, not in this repo); `fprintd-enroll`
+asks for the password through polkit:
+
+```bash
+fprintd-enroll                      # right index finger by default
+fprintd-enroll -f left-index-finger # more fingers
+fprintd-list $USER
+fprintd-verify                      # test
+```
+
+With the lid closed (docked) polkit prompts skip the reader and ask the
+password right away.
+
+1Password only offers system unlock (fingerprint button) once it has been
+unlocked with the account password since it started: after a login / restart
+of the app, type the password once.
 
 ## Notes
 
