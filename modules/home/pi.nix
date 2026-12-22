@@ -1,6 +1,9 @@
-# pi coding agent: installed with npm (~/.npm-global, see base.nix .npmrc),
-# extensions/agents/prompts/skills linked one by one so ~/.pi/agent stays
-# writable (settings, sessions, auth).
+# pi coding agent: installed with npm (~/.npm-global, see base.nix .npmrc).
+# ~/.pi/agent itself stays writable (settings, sessions, auth, npm/git
+# packages), but its extensions/agents/prompts/skills directories are each
+# one read-only link to a store directory: every entry comes from an upstream
+# source pinned here or from files/pi, and nothing can be added or edited by
+# hand. Add an entry below instead.
 {
   inputs,
   pkgs,
@@ -11,6 +14,42 @@
 
 let
   share = p: "${pkgs.pi-extensions}/share/pi/${p}";
+
+  # Whole directory as a single store path: { name = source; } -> dir/name.
+  linkDir = name: entries: pkgs.linkFarm "pi-agent-${name}" entries;
+  fromDir = dir: names: lib.genAttrs names (n: "${dir}/${n}");
+
+  # ~/.pi/agent/skills
+  skills =
+    fromDir "${pkgs.anthropic-skills}/skills" [ "frontend-design" ]
+    // fromDir "${inputs.workmux}/skills" [
+      "coordinator"
+      "merge"
+      "open-pr"
+      "rebase"
+      "workmux"
+      "worktree"
+    ];
+
+  extensions = {
+    plan-mode = share "extensions/plan-mode";
+    subagent = share "extensions/subagent";
+    "workmux-status.ts" = "${inputs.workmux}/resources/pi/extensions/workmux-status.ts";
+  };
+
+  # Agents for the subagent extension.
+  agents = fromDir (share "agents") [
+    "planner.md"
+    "reviewer.md"
+    "scout.md"
+    "worker.md"
+  ];
+
+  prompts = fromDir (share "prompts") [
+    "implement.md"
+    "implement-and-review.md"
+    "scout-and-plan.md"
+  ];
 
   # What `pi install <source>` would add. Merged into ~/.pi/agent/settings.json
   # (which pi also writes to, so it cannot be a read-only link); pi installs
@@ -48,26 +87,12 @@ in
 {
   home.file = {
     ".pi/agent/mcp.json".source = ../../files/pi/mcp.json;
-    ".pi/agent/extensions/plan-mode".source = share "extensions/plan-mode";
-    ".pi/agent/extensions/subagent".source = share "extensions/subagent";
-    ".pi/agent/extensions/workmux-status.ts".source = "${inputs.workmux}/resources/pi/extensions/workmux-status.ts";
-    ".pi/agent/skills/frontend-design".source = "${pkgs.anthropic-skills}/skills/frontend-design";
-  }
-  // lib.listToAttrs (
-    map (f: lib.nameValuePair ".pi/agent/agents/${f}" { source = share "agents/${f}"; }) [
-      "planner.md"
-      "reviewer.md"
-      "scout.md"
-      "worker.md"
-    ]
-  )
-  // lib.listToAttrs (
-    map (f: lib.nameValuePair ".pi/agent/prompts/${f}" { source = share "prompts/${f}"; }) [
-      "implement.md"
-      "implement-and-review.md"
-      "scout-and-plan.md"
-    ]
-  );
+    ".pi/agent/APPEND_SYSTEM.md".source = ../../files/pi/APPEND_SYSTEM.md;
+    ".pi/agent/skills".source = linkDir "skills" skills;
+    ".pi/agent/extensions".source = linkDir "extensions" extensions;
+    ".pi/agent/agents".source = linkDir "agents" agents;
+    ".pi/agent/prompts".source = linkDir "prompts" prompts;
+  };
 
   home.activation.piPackages = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     dir="${config.home.homeDirectory}/.pi/agent"

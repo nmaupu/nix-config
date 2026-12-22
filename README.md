@@ -175,3 +175,8 @@ of the app, type the password once.
   The file is a read-only link to this repo: edit it here, then `update-home`.
 - `~/.pi/agent/settings.json` gets the pi package list merged in at activation
   (`modules/home/pi.nix`), pi installs them on next startup.
+- `~/.pi/agent/{skills,agents,prompts,extensions,mcp.json,APPEND_SYSTEM.md}`
+  are read-only links to the store: skills/agents come from pinned upstream
+  sources (`pkgs/`, flake inputs) or `files/pi`, declared in
+  `modules/home/pi.nix`. Hand edits, or tools writing there (`npx skills
+  add`, ...), fail on purpose: add the entry to `pi.nix`.
