@@ -40,6 +40,18 @@ let
     bashOptions = [ "nounset" ];
     text = builtins.readFile ../../files/xsession/xsecurelock-fingerprint.sh;
   };
+
+  # Run when xmonad exits: kills the tmux server(s), stuck with the dead X
+  # session's environment otherwise (details in the script).
+  tmuxKillServer = pkgs.writeShellApplication {
+    name = "tmux-kill-server";
+    runtimeInputs = with pkgs; [
+      tmux
+      procps
+      coreutils
+    ];
+    text = builtins.readFile ../../files/xsession/tmux-kill-server.sh;
+  };
 in
 {
   home.packages = with pkgs; [
@@ -98,7 +110,12 @@ in
   # files/xsession/init.sh.
   xsession = {
     enable = true;
-    windowManager.command = "xmonad";
+    # xmonad returns on quit (mod+shift+q), not on restart (exec in place):
+    # the next line runs at logout only, before graphical-session.target stops.
+    windowManager.command = ''
+      xmonad
+      ${lib.getExe tmuxKillServer}
+    '';
     # Store paths substituted into the file's placeholders
     initExtra =
       builtins.replaceStrings
