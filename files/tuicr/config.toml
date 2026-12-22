@@ -1,0 +1,11 @@
+# tuicr config (~/.config/tuicr/config.toml), see
+# https://github.com/agavra/tuicr/blob/main/docs/CONFIG.md
+
+# Re-read the local diff every 2s, so a running `tuicr -w` (workmux `tuicr`
+# window, workmux-tuicr) follows the agent's / editor's changes without `:e`
+# nor a restart (no lost comments / position). Ignored for PR reviews
+# (`tuicr pr`: `:e` refetches). 0 disables it.
+diff_watch_interval_ms = 2000
+
+# Installed by Nix (llm-agents flake): `tuicr update` cannot replace it.
+no_update_check = true

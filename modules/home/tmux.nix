@@ -8,7 +8,8 @@ let
     repos = ../../files/tmux/workmux-repos.sh;
     todo = ../../files/tmux/workmux-todo-lib.sh;
   };
-  withLibs = ls: file: builtins.concatStringsSep "\n" (map builtins.readFile (ls ++ [ file ]));
+  withLibs = ls: file:
+    builtins.concatStringsSep "\n" (map builtins.readFile (ls ++ [ file ]));
 
   # Agent state, git state and PR of one session's worktree (top-right).
   # gh is not pinned: the one on PATH carries the user's auth (keyring).
@@ -77,7 +78,7 @@ let
   # out with workmux add --pr (leftover local branch synced with the PR head
   # first) and a review prompt for Pi (sent now, or left unsent in Pi's input:
   # asked after the pick), plus a focused
-  # tuicr window showing the PR diff. ctrl-o in the PR list: open the PR in
+  # tuicr-pr window showing the PR diff. ctrl-o in the PR list: open the PR in
   # the browser instead (no worktree).
   # gh is not pinned: the one on PATH carries the user's auth (keyring).
   workmux-review = pkgs.writeShellApplication {
@@ -110,13 +111,18 @@ let
     text = withLibs [ libs.repos libs.todo ] ../../files/tmux/workmux-todo.sh;
   };
 
+  # workmux `tuicr` window (files/workmux/config.yaml): `tuicr -w` on the
+  # worktree, started on its first change and kept open. On PATH (typed into
+  # the window's shell by workmux). tuicr itself is not pinned (base.nix).
+  workmux-tuicr = pkgs.writeShellApplication {
+    name = "workmux-tuicr";
+    runtimeInputs = [ pkgs.git pkgs.coreutils ];
+    text = builtins.readFile ../../files/tmux/workmux-tuicr.sh;
+  };
+
   sysstat = "${pkgs.tmuxPlugins.sysstat}/share/tmux-plugins/sysstat";
-in
-{
-  home.packages = [
-    pkgs.tmux
-    workmux-todo
-  ];
+in {
+  home.packages = [ pkgs.tmux workmux-todo workmux-tuicr ];
 
   home.file = {
     ".tmux.conf".source = ../../files/tmux/tmux.conf;
@@ -151,7 +157,10 @@ in
       #   from PATH, bypassing the zsh Doom wrapper, on the pane dir
       #   (workmux worktree windows run `emacs -nw .`)
       # - devenv shell (workmux `term` windows) as-is
-      set -g @resurrect-processes '"pi->pi --continue" "~/bin/emacs -nw->command emacs -nw ." "devenv shell"'
+      # - workmux-tuicr (workmux `tuicr` windows) is saved as
+      #   `<store bash> <store path>/bin/workmux-tuicr`: relaunch from PATH
+      # - tuicr (`tuicr pr ... <url>`, tuicr-pr windows of PR reviews) as-is
+      set -g @resurrect-processes '"pi->pi --continue" "~/bin/emacs -nw->command emacs -nw ." "devenv shell" "~bin/workmux-tuicr->workmux-tuicr" "tuicr"'
       run-shell ${pkgs.tmuxPlugins.resurrect.rtp}
       # After resurrect (reads its save/restore script paths). Autosave hooks
       # into status-right (set by the theme, sourced before this file).
