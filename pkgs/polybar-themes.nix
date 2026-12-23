@@ -23,6 +23,14 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p $out
     cp -r simple/. $out/
+
+    # thermal_zoneN/hwmonN numbering is not stable across boots: select the
+    # zone by type (polybar >= 3.7) instead of a hardcoded sysfs path.
+    substituteInPlace $out/forest/modules.ini \
+      --replace-fail \
+        'hwmon-path = /sys/devices/virtual/thermal/thermal_zone0/hwmon1/temp1_input' \
+        'zone-type = acpitz'
+
     runHook postInstall
   '';
 
