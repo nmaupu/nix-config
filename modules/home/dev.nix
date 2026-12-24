@@ -12,8 +12,10 @@ in {
   home.packages = with pkgs; [
     android-studio
     android-tools
+    bacon # rust: re-check on save
     binutils
     cargo
+    clippy
     cmake
     devenv
     gcc
@@ -28,6 +30,8 @@ in {
     protobuf
     proxychains-ng
     rustc
+    rustfmt
+    rustlings
     tfenv
     inputs.workmux.packages.${stdenv.hostPlatform.system}.default
   ];
@@ -37,6 +41,8 @@ in {
   home.sessionVariables = {
     TFENV_CONFIG_DIR = "${config.home.homeDirectory}/${tfenvData}";
     GOENV_ROOT = "${config.home.homeDirectory}/${goenvData}";
+    # std sources for rust-analyzer (nixpkgs rustc has none in its sysroot)
+    RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
   };
 
   # goenv needs a directory literally named "goenv" (see pkgs/goenv.nix);
