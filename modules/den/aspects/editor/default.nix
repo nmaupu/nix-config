@@ -22,6 +22,7 @@
         jansson
         libtool
         ripgrep
+        rust-analyzer
         sbcl
         shellcheck
         shfmt

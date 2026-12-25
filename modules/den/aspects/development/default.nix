@@ -13,34 +13,45 @@
       goenvRoot = ".local/goenv";
       goenvData = ".local/goenv-data";
       tfenvData = ".local/tfenv-data";
-    in {
-      home.packages = with pkgs; [
-        android-studio
-        android-tools
-        binutils
+
+      rustPkgs = with pkgs; [
+        bacon # rust: re-check on save
         cargo
-        cmake
-        devenv
-        gcc
-        gnumake
-        gnupg
-        go-jsonnet
-        ollama
-        openjdk
-        pinentry-rofi
-        pkg-config
-        pre-commit
-        protobuf
-        proxychains-ng
+        clippy
         rustc
-        tfenv
+        rustfmt
+        rustlings
       ];
+    in {
+      home.packages = with pkgs;
+        lib.lists.flatten [
+          android-studio
+          android-tools
+          binutils
+          cmake
+          devenv
+          gcc
+          gnumake
+          gnupg
+          go-jsonnet
+          ollama
+          openjdk
+          pinentry-rofi
+          pkg-config
+          pre-commit
+          protobuf
+          proxychains-ng
+          tfenv
+          rustPkgs
+        ];
 
       xdg.configFile."workmux/config.yaml".source = ./_files/workmux/config.yaml;
 
       home.sessionVariables = {
         TFENV_CONFIG_DIR = "${config.home.homeDirectory}/${tfenvData}";
         GOENV_ROOT = "${config.home.homeDirectory}/${goenvData}";
+        # std sources for rust-analyzer (nixpkgs rustc has none in its sysroot)
+        RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
       };
 
       # goenv needs a directory literally named "goenv" (see pkgs/goenv.nix);

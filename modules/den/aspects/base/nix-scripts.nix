@@ -5,14 +5,14 @@
       pkgs,
       ...
     }: let
-      header = builtins.readFile (pkgs.replaceVars ./_files/header {
-        nix_config_dir = "$HOME/work/perso/nix-config";
-      });
+      header =
+        builtins.replaceStrings ["@nix_config_dir@"] ["$HOME/work/perso/nix-config"]
+        (builtins.readFile ./_files/header);
 
       update-nix = pkgs.writeShellApplication {
         name = "update-nix";
         runtimeInputs = with pkgs; [git nix];
-        text = builtins.readFile (pkgs.replaceVars ./_files/update-nix {inherit header;});
+        text = builtins.replaceStrings ["@header@"] [header] (builtins.readFile ./_files/update-nix);
       };
 
       update-home = pkgs.writeShellApplication {
@@ -21,7 +21,7 @@
           pkgs.nvd
           inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.default
         ];
-        text = builtins.readFile (pkgs.replaceVars ./_files/update-home {inherit header;});
+        text = builtins.replaceStrings ["@header@"] [header] (builtins.readFile ./_files/update-home);
       };
 
       update-system = pkgs.writeShellApplication {
@@ -30,7 +30,7 @@
         runtimeEnv = {
           UPDATE_HOME = update-home;
         };
-        text = builtins.readFile (pkgs.replaceVars ./_files/update-system {inherit header;});
+        text = builtins.replaceStrings ["@header@"] [header] (builtins.readFile ./_files/update-system);
       };
     in {
       home.packages = [
