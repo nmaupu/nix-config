@@ -1,0 +1,16 @@
+@header@
+
+host="$(cat /proc/sys/kernel/hostname)"
+action=switch
+if [ "${1:-}" = "--dry" ]; then action=build; shift; fi
+
+msg "Updating $USER home on" "$host"
+profile="$HOME/.local/state/nix/profiles/home-manager"
+old="$(readlink -f "$profile" 2>/dev/null || true)"
+# build: no ./result symlink in the repo
+if [ "$action" = build ]; then
+  home-manager build --no-out-link --flake "$repo#$USER@$host" "$@"
+else
+  home-manager switch -b hm-bak --flake "$repo#$USER@$host" "$@"
+  [ -n "$old" ] && nvd diff "$old" "$(readlink -f "$profile")" || true
+fi

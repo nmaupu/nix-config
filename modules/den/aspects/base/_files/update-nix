@@ -1,0 +1,6 @@
+@header@
+
+msg "Updating flake inputs of" "$repo"
+nix flake update --flake "$repo" "$@"
+git -C "$repo" --no-pager diff --stat -- flake.lock || true
+echo "Inputs updated! Not applied yet: run update-system and/or update-home."

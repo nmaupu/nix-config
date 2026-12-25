@@ -1,18 +1,8 @@
-{ ... }:
-
-{
+{...}: {
   imports = [
     ./base.nix
     ./shells.nix
-    ./git.nix
-    ./tmux.nix
     ./wm.nix
-    ./emacs.nix
-    ./dev.nix
-    ./k8s.nix
-    ./pi.nix
-    ./work.nix
-    ./scripts.nix
   ];
 
   home = {
