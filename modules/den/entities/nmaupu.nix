@@ -8,6 +8,7 @@
       git
       k8s
       shells
+      wm
       work
     ];
 
