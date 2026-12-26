@@ -80,8 +80,8 @@
     in {
       home.packages = [pkgs.nodejs];
       home.file = {
-        ".pi/agent/mcp.json".source = ./_files/mcp.json;
-        ".pi/agent/APPEND_SYSTEM.md".source = ./_files/APPEND_SYSTEM.md;
+        ".pi/agent/mcp.json".source = ./_files/pi/mcp.json;
+        ".pi/agent/APPEND_SYSTEM.md".source = ./_files/pi/APPEND_SYSTEM.md;
         ".pi/agent/skills".source = linkDir "skills" skills;
         ".pi/agent/extensions".source = linkDir "extensions" extensions;
         ".pi/agent/agents".source = linkDir "agents" agents;

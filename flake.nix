@@ -77,8 +77,6 @@
       };
       extraSpecialArgs = {inherit inputs;};
       modules = [
-        inputs.nix-index-database.homeModules.nix-index
-        ./modules/home
         denCfg.den.homes.${system}."nmaupu@nmaupu-laptop".mainModule
       ];
     };

@@ -9,8 +9,8 @@
       # - repos: known_repos + default_branch (prefix X menu, workmux-todo)
       # - todo:  worktree <-> TODO.org task link + emacsclient calls
       libs = {
-        repos = ./_files/workmux-repos.sh;
-        todo = ./_files/workmux-todo-lib.sh;
+        repos = ./_files/tmux/workmux-repos.sh;
+        todo = ./_files/tmux/workmux-todo-lib.sh;
       };
       withLibs = ls: file:
         builtins.concatStringsSep "\n" (map builtins.readFile (ls ++ [file]));
@@ -26,7 +26,7 @@
         ];
         # jq programs are single-quoted on purpose ($vars are jq variables)
         excludeShellChecks = ["SC2016"];
-        text = builtins.readFile ./_files/workmux-session-info.sh;
+        text = builtins.readFile ./_files/tmux/workmux-session-info.sh;
       };
 
       # prefix X menu actions: create/merge/approve/open/copy PR, local merge,
@@ -43,7 +43,7 @@
         # jq programs (--jq) are single-quoted on purpose
         excludeShellChecks = ["SC2016"];
         # emacsclient (TODO.org DONE) is not pinned either: the daemon's own.
-        text = withLibs [libs.todo] ./_files/workmux-finish.sh;
+        text = withLibs [libs.todo] ./_files/tmux/workmux-finish.sh;
       };
 
       # prefix X menu entry: pick a repo + Pi profile, name it, workmux add.
@@ -58,7 +58,7 @@
           pkgs.fzf
           pkgs.yq-go
         ];
-        text = withLibs [libs.repos] ./_files/workmux-new.sh;
+        text = withLibs [libs.repos] ./_files/tmux/workmux-new.sh;
       };
 
       # prefix X menu entry: pick any worktree of the known repos (even without a
@@ -74,7 +74,7 @@
           pkgs.tmux
           pkgs.fzf
         ];
-        text = withLibs [libs.repos] ./_files/workmux-open.sh;
+        text = withLibs [libs.repos] ./_files/tmux/workmux-open.sh;
       };
 
       # prefix X menu entry: pick a PR waiting for me (list cached 5 min, ctrl-r
@@ -97,7 +97,7 @@
           pkgs.tmux
           pkgs.fzf
         ];
-        text = withLibs [libs.repos] ./_files/workmux-review.sh;
+        text = withLibs [libs.repos] ./_files/tmux/workmux-review.sh;
       };
 
       # SPC n O in Emacs (misc/todo-agent.el, doom config): start a Pi agent on a
@@ -112,7 +112,7 @@
           pkgs.tmux
           pkgs.yq-go
         ];
-        text = withLibs [libs.repos libs.todo] ./_files/workmux-todo.sh;
+        text = withLibs [libs.repos libs.todo] ./_files/tmux/workmux-todo.sh;
       };
 
       # workmux `tuicr` window (files/workmux/config.yaml): `tuicr -w` on the
@@ -121,7 +121,7 @@
       workmux-tuicr = pkgs.writeShellApplication {
         name = "workmux-tuicr";
         runtimeInputs = [pkgs.git pkgs.coreutils];
-        text = builtins.readFile ./_files/workmux-tuicr.sh;
+        text = builtins.readFile ./_files/tmux/workmux-tuicr.sh;
       };
 
       sysstat = "${pkgs.tmuxPlugins.sysstat}/share/tmux-plugins/sysstat";
@@ -133,8 +133,8 @@
         workmux-tuicr
       ];
       home.file = {
-        ".tmux.conf".source = ./_files/tmux.conf;
-        ".tmux.theme.conf".source = ./_files/tmux.theme.conf;
+        ".tmux.conf".source = ./_files/tmux/tmux.conf;
+        ".tmux.theme.conf".source = ./_files/tmux/tmux.theme.conf;
         # Nix-provided plugins and helpers (no tpm), sourced at the end of .tmux.conf
         ".tmux.nix.conf".text = ''
           # q: shell-quotes the name (workmux names start with an icon + space)
