@@ -36,10 +36,6 @@
   outputs = {
     self,
     nixpkgs,
-    home-manager,
-    disko,
-    nixos-hardware,
-    workmux,
     import-tree,
     ...
   } @ inputs: let
@@ -51,35 +47,8 @@
         specialArgs = {inherit inputs;};
         modules = [(import-tree ./modules/den)];
       }).config;
-
-    mkHost = hostname:
-      nixpkgs.lib.nixosSystem {
-        inherit system;
-        specialArgs = {inherit inputs;};
-        modules = [
-          {nixpkgs.overlays = overlays;}
-          disko.nixosModules.disko
-          ./hosts/${hostname}
-          denCfg.den.hosts.${system}.${hostname}.mainModule
-        ];
-      };
   in {
-    nixosConfigurations = {
-      nmaupu-laptop = mkHost "nmaupu-laptop";
-    };
-
-    # User config, applied on its own with `update-home` (not part of the
-    # NixOS system: no home-manager NixOS module).
-    homeConfigurations."nmaupu@nmaupu-laptop" = home-manager.lib.homeManagerConfiguration {
-      pkgs = import nixpkgs {
-        inherit system overlays;
-        config.allowUnfree = true;
-      };
-      extraSpecialArgs = {inherit inputs;};
-      modules = [
-        denCfg.den.homes.${system}."nmaupu@nmaupu-laptop".mainModule
-      ];
-    };
+    inherit (denCfg.flake) nixosConfigurations homeConfigurations;
 
     # Expose custom packages: `nix build .#polybar-themes`
     packages.${system} = let
@@ -99,6 +68,6 @@
         ;
     };
 
-    formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt;
+    formatter.${system} = nixpkgs.legacyPackages.${system}.alejandra;
   };
 }

@@ -1,10 +1,6 @@
-{
+{inputs, ...}: {
   den.aspects.git = {
-    homeManager = {
-      inputs,
-      pkgs,
-      ...
-    }: {
+    homeManager = {pkgs, ...}: {
       home.packages = with pkgs;
         [
           git

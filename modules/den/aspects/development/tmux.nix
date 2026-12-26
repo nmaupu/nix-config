@@ -1,10 +1,6 @@
-{
+{inputs, ...}: {
   den.aspects.tmux = {
-    homeManager = {
-      inputs,
-      pkgs,
-      ...
-    }: let
+    homeManager = {pkgs, ...}: let
       # Shared shell libs, prepended to the scripts using them:
       # - repos: known_repos + default_branch (prefix X menu, workmux-todo)
       # - todo:  worktree <-> TODO.org task link + emacsclient calls

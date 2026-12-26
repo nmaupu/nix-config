@@ -1,7 +1,6 @@
-{
+{inputs, ...}: {
   den.aspects.pi = {
     homeManager = {
-      inputs,
       pkgs,
       lib,
       config,

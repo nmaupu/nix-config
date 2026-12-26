@@ -1,5 +1,5 @@
 {den, ...}: {
-  den.aspects.nmaupu = {
+  den.aspects."nmaupu@nmaupu-laptop" = {
     includes = with den.aspects; [
       den.batteries.define-user # home.username + home.homeDirectory derived from the home's name
       base

@@ -1,10 +1,6 @@
-{
+{inputs, ...}: {
   den.aspects.nix-scripts = {
-    homeManager = {
-      inputs,
-      pkgs,
-      ...
-    }: let
+    homeManager = {pkgs, ...}: let
       header =
         builtins.replaceStrings ["@nix_config_dir@"] ["$HOME/work/perso/nix-config"]
         (builtins.readFile ./_files/header);

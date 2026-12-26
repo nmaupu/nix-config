@@ -1,4 +1,8 @@
-{den, ...}: {
+{
+  inputs,
+  den,
+  ...
+}: {
   den.aspects.base = {
     includes = [
       den.aspects.nix-scripts
@@ -8,7 +12,6 @@
     homeManager = {
       pkgs,
       config,
-      inputs,
       ...
     }: {
       # Provides programs.nix-index-database (prebuilt nix-locate / comma db).
@@ -19,8 +22,8 @@
         keep-presence
       ];
 
-      # Database comes prebuilt from the nix-index-database flake input (module
-      # imported in flake.nix). Also installs zsh's command-not-found handler.
+      # Database comes prebuilt from the nix-index-database flake input.
+      # Also installs zsh's command-not-found handler.
       programs.nix-index.enable = true;
       programs.nix-index-database.comma.enable = true;
 
