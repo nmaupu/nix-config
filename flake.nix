@@ -25,6 +25,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    den.url = "github:denful/den";
+    import-tree.url = "github:vic/import-tree";
+
     llm-agents.url = "github:numtide/llm-agents.nix";
 
     workmux.url = "github:raine/workmux";
@@ -37,10 +40,17 @@
     disko,
     nixos-hardware,
     workmux,
+    import-tree,
     ...
   } @ inputs: let
     system = "x86_64-linux";
     overlays = [(import ./pkgs)];
+
+    denCfg =
+      (nixpkgs.lib.evalModules {
+        specialArgs = {inherit inputs;};
+        modules = [(import-tree ./modules/den)];
+      }).config;
 
     mkHost = hostname:
       nixpkgs.lib.nixosSystem {
@@ -50,6 +60,7 @@
           {nixpkgs.overlays = overlays;}
           disko.nixosModules.disko
           ./hosts/${hostname}
+          denCfg.den.hosts.${system}.${hostname}.mainModule
         ];
       };
   in {
@@ -66,9 +77,7 @@
       };
       extraSpecialArgs = {inherit inputs;};
       modules = [
-        inputs.nix-index-database.homeModules.nix-index
-        ./modules/home
-        {nmaupu.work.enable = true;}
+        denCfg.den.homes.${system}."nmaupu@nmaupu-laptop".mainModule
       ];
     };
 
