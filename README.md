@@ -5,7 +5,7 @@ NixOS + Home Manager configuration (flake), ported from the Guix setup in
 
 ```
 flake.nix                 inputs (nixpkgs unstable, home-manager, disko, nixos-hardware), hosts
-hosts/nmaupu-laptop/      host: hardware, disk layout (disko)
+modules/den/hosts/nmaupu-laptop/  host: hardware, disk layout (_disko.nix)
 modules/nixos/            system: base, desktop (X11/SDDM/xmonad), audio, services, virtualisation, 1password, fingerprint
 modules/home/             user: base, shells, git, tmux, wm, emacs, dev, k8s, pi, work (toggle)
 pkgs/                     packages missing from nixpkgs (overlay)
@@ -97,7 +97,7 @@ see [docs/MIGRATION.md](docs/MIGRATION.md).
 
    ```bash
    nix run github:nix-community/disko/latest -- --mode destroy,format,mount \
-     --argstr device /dev/sdX ./hosts/nmaupu-laptop/disko.nix
+     --argstr device /dev/sdX ./modules/den/hosts/nmaupu-laptop/_disko.nix
    ```
 
    To only mount an already formatted disk: `--mode mount`.

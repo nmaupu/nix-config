@@ -3,9 +3,9 @@
 # this way both work at any time, and a finger unlocks without a key press.
 # The verifier is optional: if it breaks, the password still works.
 # Usage: xss-lock ... -- xsecurelock-fingerprint (started from ~/.xsession,
-# files/xsession/init.sh). Logs to ~/.xsession.log.
+# ./init.sh). Logs to ~/.xsession.log.
 #
-# Built with writeShellApplication (modules/home/wm.nix): nounset only, no
+# Built with writeShellApplication (modules/den/aspects/wm/home.nix): nounset only, no
 # errexit (wait / kill return non-zero on purpose).
 
 log() { echo "xsecurelock-fingerprint: $*"; }

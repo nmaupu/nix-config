@@ -1,7 +1,7 @@
 # Fingerprint reader for polkit prompts (1Password "Unlock using
 # system authentication", pkexec, ...). The screen lock does not go through
 # PAM for the fingerprint: it runs a verifier next to xsecurelock so the
-# password and the finger work at the same time (modules/home/wm.nix).
+# password and the finger work at the same time (modules/den/aspects/wm/home.nix).
 #
 # X1 Carbon Gen 13 reader (power button): Synaptics 06cb:0123, supported by
 # the stock libfprint `synaptics` driver (no TOD driver needed).
@@ -69,6 +69,6 @@ in
   };
 
   security.pam.services = lib.genAttrs [
-    "polkit-1" # 1Password system unlock, needs a polkit agent (modules/home/wm.nix)
+    "polkit-1" # 1Password system unlock, needs a polkit agent (modules/den/aspects/wm/home.nix)
   ] fingerprint;
 }

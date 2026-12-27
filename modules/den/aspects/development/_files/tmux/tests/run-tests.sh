@@ -3,9 +3,9 @@
 # shellcheck disable=SC2016,SC2089,SC2090,SC2154 source-path=SCRIPTDIR/..
 # Tests for the workmux-todo / tmux-workmux-review helpers and their shared
 # libs (no dependencies besides git, jq, awk).
-# Usage: bash files/tmux/tests/run-tests.sh
+# Usage: bash modules/den/aspects/development/_files/tmux/tests/run-tests.sh
 #
-# Scripts are assembled like modules/home/tmux.nix does (libs prepended),
+# Scripts are assembled like modules/den/aspects/development/tmux.nix does (libs prepended),
 # with stubs for tmux / workmux / emacsclient / gh / fzf first on PATH. Each stub logs
 # its argv to $LOG.
 set -euo pipefail

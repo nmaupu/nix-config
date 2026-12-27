@@ -1,22 +1,15 @@
 {den, ...}: {
   den.aspects.work = {
-    includes = [den.aspects.k8s];
-    homeManager = {pkgs, ...}: let
-      gcloud = pkgs.google-cloud-sdk.withExtraComponents (
-        with pkgs.google-cloud-sdk.components; [
-          gke-gcloud-auth-plugin
-          minikube
-        ]
-      );
-    in {
+    includes = with den.aspects; [
+      docker
+      k8s
+      gcloud
+    ];
+
+    homeManager = {pkgs, ...}: {
       home.packages = with pkgs; [
-        argocd
-        docker-compose
-        gcloud
         git-secret
-        kubectl-view-allocations
         skaffold
-        skopeo
         sops
         temporal-cli
         terragrunt

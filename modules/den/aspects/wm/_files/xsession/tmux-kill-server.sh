@@ -1,4 +1,4 @@
-# Run by ~/.xsession once xmonad exits (logout, modules/home/wm.nix).
+# Run by ~/.xsession once xmonad exits (logout, modules/den/aspects/wm/home.nix).
 #
 # The tmux server outlives the X session: on the next login it still carries
 # the old session's environment (DISPLAY, XAUTHORITY, DBUS_SESSION_BUS_ADDRESS)

@@ -1,7 +1,7 @@
-# ~/.xsession body (xsession.initExtra, modules/home/wm.nix), run before the
+# ~/.xsession body (xsession.initExtra, modules/den/aspects/wm/home.nix), run before the
 # window manager. Not a standalone script: the placeholders of the screen
 # lock section (between at signs) are replaced by store paths at build time:
-# xsecurelock's dimmer and files/xsession/xsecurelock-fingerprint.sh.
+# xsecurelock's dimmer and ./xsecurelock-fingerprint.sh.
 
 exec >> "$HOME/.xsession.log" 2>> "$HOME/.xsession.err"
 echo "xsession : $(date)"
@@ -34,7 +34,7 @@ slack --startup &
 
 # Screen lock: xsecurelock + fingerprint.
 # nixpkgs builds xsecurelock with the "login" PAM service, use its own
-# (password only, modules/nixos/desktop.nix).
+# (password only, modules/den/aspects/wm/system.nix).
 xset s 180 10
 XSECURELOCK_PAM_SERVICE=xsecurelock \
     XSECURELOCK_COMPOSITE_OBSCURER=0 \
@@ -45,4 +45,4 @@ XSECURELOCK_PAM_SERVICE=xsecurelock \
     xss-lock -n "@dimmer@" -l -- "@locker@" &
 
 # Keyboard layout (qwerty-fr, CapsLock = Escape, Shift+Escape = ~) is set
-# at the X server level: services.xserver.xkb in modules/nixos/desktop.nix
+# at the X server level: services.xserver.xkb in modules/den/aspects/wm/system.nix

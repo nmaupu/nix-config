@@ -8,7 +8,7 @@
 # $PR_TTL seconds per worktree, and the last result is cached.
 
 # jq programs are single-quoted on purpose: $vars in them are jq variables
-# (SC2016 is excluded in modules/home/tmux.nix).
+# (SC2016 is excluded in modules/den/aspects/development/tmux.nix).
 
 session="${1:-}"
 [ -n "$session" ] || exit 0

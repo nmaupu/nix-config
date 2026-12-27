@@ -1,5 +1,5 @@
 # Anthropic's Agent Skills collection; only selected skills are linked into
-# ~/.pi/agent/skills (modules/home/pi.nix).
+# ~/.pi/agent/skills (modules/den/aspects/development/pi.nix).
 {
   lib,
   stdenvNoCC,
