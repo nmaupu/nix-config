@@ -12,6 +12,7 @@
       editor
       gcloud
       git
+      imaging
       k8s
       shells
       virtualisation
