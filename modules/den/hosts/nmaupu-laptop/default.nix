@@ -14,6 +14,7 @@
       den.batteries.hostname
       audio
       fingerprint
+      networking
       onepassword
       virtualisation
       wm
