@@ -121,7 +121,7 @@
 
     # Polkit authentication agent: xmonad has none, so 1Password's "Unlock using
     # system authentication" failed (FailedSystemAuthenticationChallenge). Shows
-    # the password / fingerprint prompt (modules/den/aspects/fingerprint).
+    # the password / fingerprint prompt (modules/aspects/fingerprint).
     services.polkit-gnome.enable = true;
 
     systemd.user.services.greenclip = {

@@ -41,7 +41,7 @@ fi
 
 # compinit is run by home-manager (programs.zsh.enableCompletion)
 
-# Plugins and themes: loaded by home-manager (programs.antidote), see modules/den/aspects/shells/default.nix
+# Plugins and themes: loaded by home-manager (programs.antidote), see modules/aspects/shells/default.nix
 
 
 # FZF config
@@ -149,5 +149,5 @@ if [ -d "${ZDOTDIR:-$HOME}/.zshrc.d" ]; then
 fi
 
 # Work-only tools (gcloud, ...) come from the `work` aspect
-# (modules/den/aspects/work), nothing to source here: nixpkgs puts gcloud on
+# (modules/aspects/work), nothing to source here: nixpkgs puts gcloud on
 # PATH and its zsh completion in fpath.

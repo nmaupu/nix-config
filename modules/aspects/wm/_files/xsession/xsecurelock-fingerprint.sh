@@ -5,7 +5,7 @@
 # Usage: xss-lock ... -- xsecurelock-fingerprint (started from ~/.xsession,
 # ./init.sh). Logs to ~/.xsession.log.
 #
-# Built with writeShellApplication (modules/den/aspects/wm/home.nix): nounset only, no
+# Built with writeShellApplication (modules/aspects/wm/home.nix): nounset only, no
 # errexit (wait / kill return non-zero on purpose).
 
 log() { echo "xsecurelock-fingerprint: $*"; }

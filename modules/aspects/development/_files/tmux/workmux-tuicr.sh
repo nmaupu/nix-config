@@ -1,5 +1,5 @@
 # Review the uncommitted changes of the current worktree in `tuicr -w`, kept
-# open: the workmux `tuicr` window (files/workmux/config.yaml).
+# open: the workmux `tuicr` window (../workmux/config.yaml).
 # Usage: workmux-tuicr
 #
 # tuicr follows later changes by itself (diff_watch_interval_ms in

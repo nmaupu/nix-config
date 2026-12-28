@@ -110,9 +110,10 @@
       text = withLibs [libs.repos libs.todo] ./_files/tmux/workmux-todo.sh;
     };
 
-    # workmux `tuicr` window (files/workmux/config.yaml): `tuicr -w` on the
+    # workmux `tuicr` window (./_files/workmux/config.yaml): `tuicr -w` on the
     # worktree, started on its first change and kept open. On PATH (typed into
-    # the window's shell by workmux). tuicr itself is not pinned (base.nix).
+    # the window's shell by workmux). tuicr itself is not pinned (installed by
+    # the git aspect).
     workmux-tuicr = pkgs.writeShellApplication {
       name = "workmux-tuicr";
       runtimeInputs = [pkgs.git pkgs.coreutils];

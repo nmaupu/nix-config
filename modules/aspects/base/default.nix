@@ -25,7 +25,7 @@
     programs.nix-index.enable = true;
     programs.nix-index-database.comma.enable = true;
 
-    # npm global installs (pi, ...) go to ~/.npm-global (on PATH, see shells.nix)
+    # npm global installs (pi, ...) go to ~/.npm-global (on PATH, see the shells aspect)
     home.file.".npmrc".text = ''
       prefix=${config.home.homeDirectory}/.npm-global
     '';

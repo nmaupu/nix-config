@@ -1,8 +1,4 @@
-{
-  inputs,
-  den,
-  ...
-}: {
+{den, ...}: {
   # User for this host
   den.aspects."nmaupu@nmaupu-laptop" = {
     includes = with den.aspects; [
@@ -21,7 +17,6 @@
       k8s
       openvpn-client
       shells
-      virtualisation
       wm
       work
     ];

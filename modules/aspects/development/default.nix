@@ -55,7 +55,7 @@
       };
 
       # goenv needs a directory literally named "goenv" (see pkgs/goenv.nix);
-      # ~/.local/goenv/bin is on PATH (shells.nix)
+      # ~/.local/goenv/bin is on PATH (shells aspect)
       home.file."${goenvRoot}".source = pkgs.goenv;
 
       services.gpg-agent = {

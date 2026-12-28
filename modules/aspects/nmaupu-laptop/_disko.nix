@@ -18,7 +18,7 @@
 # !!! installed system. For a fresh install only (see docs/MIGRATION.md).
 #
 # The target disk is a parameter so the same file serves the USB-adapter case:
-#   disko --mode destroy,format,mount --argstr device /dev/sdX ./modules/den/hosts/nmaupu-laptop/_disko.nix
+#   disko --mode destroy,format,mount --argstr device /dev/sdX ./modules/aspects/nmaupu-laptop/_disko.nix
 # At boot nothing depends on the device name: disko refers to partitions by
 # partlabel and LVs by VG/LV name.
 #
