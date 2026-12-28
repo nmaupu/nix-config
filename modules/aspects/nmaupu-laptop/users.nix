@@ -28,7 +28,6 @@
 
     user = {
       description = "Nicolas Maupu";
-      extraGroups = ["tty" "input"];
     };
 
     homeManager = {pkgs, ...}: {

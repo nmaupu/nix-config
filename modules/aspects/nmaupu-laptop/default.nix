@@ -9,23 +9,27 @@
   den,
   ...
 }: {
-  den.aspects.nmaupu-laptop = {
+  den.aspects.nmaupu-laptop = let
+    # All users receive those default group on this system
+    defaultGroups = {user, ...}: {
+      nixos.users.users.${user.userName}.extraGroups = ["tty" "input"];
+    };
+  in {
     includes = with den.aspects; [
       den.batteries.hostname
+      defaultGroups
 
       locales
       nix-base
 
       audio
       bluetooth
-      desktop
       fingerprint
       fwupd
       laptop-services
       netdata
       networking
       onepassword
-      openvpn-client
       printing
       syncthing
       virtualisation
