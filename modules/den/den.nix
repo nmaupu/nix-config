@@ -5,7 +5,9 @@ in {
 
   # Entities: what exists.
   den.hosts.${arch}.nmaupu-laptop.users = {
-    nmaupu = {};
+    nmaupu = {
+      syncthing = true;
+    };
   };
   den.homes.${arch}."nmaupu@nmaupu-laptop" = {
     pkgs = import inputs.nixpkgs {

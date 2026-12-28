@@ -14,8 +14,11 @@
       den.batteries.hostname
       audio
       fingerprint
+      laptop-services
       networking
       onepassword
+      printing
+      syncthing
       virtualisation
       wm
     ];
