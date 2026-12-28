@@ -124,7 +124,6 @@
     # the password / fingerprint prompt (modules/den/aspects/fingerprint).
     services.polkit-gnome.enable = true;
 
-    # Guix home shepherd services
     systemd.user.services.greenclip = {
       Unit = {
         Description = "Greenclip clipboard manager daemon";

@@ -1,14 +1,4 @@
-{lib, ...}: {
-  # Firmware updates enablement (ThinkPad)
-  den.schema.host.options.svc-fwupd = lib.mkEnableOption "whether to enable fwupd service on the host";
-
-  den.aspects.laptop-services.includes = [
-    ({host, ...}:
-      lib.optionalAttrs host.svc-fwupd {
-        nixos.services.fwupd.enable = true;
-      })
-  ];
-
+{
   den.aspects.laptop-services.nixos = {pkgs, ...}: {
     programs.nm-applet.enable = true;
 

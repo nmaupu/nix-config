@@ -12,9 +12,14 @@
   den.aspects.nmaupu-laptop = {
     includes = with den.aspects; [
       den.batteries.hostname
+
+      locales
+      nix-base
+
       audio
       bluetooth
       fingerprint
+      fwupd
       laptop-services
       netdata
       networking

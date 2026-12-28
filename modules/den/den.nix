@@ -5,8 +5,11 @@ in {
 
   # Entities: what exists.
   den.hosts.${arch}.nmaupu-laptop = {
-    users.nmaupu.syncthing = true;
-    svc-fwupd = true;
+    # Option override on host if needed
+    users.nmaupu = {
+      isTrusted = true;
+      syncthing = true;
+    };
   };
 
   den.homes.${arch}."nmaupu@nmaupu-laptop" = {
