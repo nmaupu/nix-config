@@ -47,7 +47,7 @@
 
       # Do not change after install (see NixOS manual, "stateVersion").
       system.stateVersion = "26.11";
-      nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+      nixpkgs.hostPlatform = "x86_64-linux";
     };
   };
 }
