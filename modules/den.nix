@@ -5,7 +5,6 @@ in {
 
   # Entities: what exists.
   den.hosts.${archLinux64}.nmaupu-laptop = {
-    # Option override on host if needed
     users.nmaupu = {
       isTrusted = true;
       syncthing = true;
