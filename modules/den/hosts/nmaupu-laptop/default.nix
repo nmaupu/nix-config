@@ -13,7 +13,9 @@
     includes = with den.aspects; [
       den.batteries.hostname
       audio
+      fingerprint
       onepassword
+      virtualisation
       wm
     ];
 

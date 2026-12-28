@@ -13,7 +13,6 @@
       jq
       lftp
       lm_sensors
-      neovim
       openvpn
       p7zip
       perl

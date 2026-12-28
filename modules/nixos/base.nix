@@ -44,11 +44,8 @@
       extraGroups = [
         "wheel"
         "networkmanager"
-        "kvm"
-        "libvirtd"
         "tty"
         "input"
-        "docker"
         "lp"
         "audio"
         "video"

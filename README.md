@@ -136,15 +136,16 @@ The power-button reader (Synaptics `06cb:0123`, stock libfprint) works for:
 
 - the screen lock: finger and password both work at any time, a touch
   unlocks without pressing a key. A `fprintd-verify` loop runs next to
-  xsecurelock (`files/xsession/xsecurelock-fingerprint.sh`), xsecurelock's
-  PAM service is password only.
+  xsecurelock
+  (`modules/den/aspects/wm/_files/xsession/xsecurelock-fingerprint.sh`),
+  xsecurelock's PAM service is password only.
 - polkit prompts, i.e. 1Password's "Unlock using system authentication"
   (Settings > Security), shown by the polkit-gnome agent started with the
-  session (`modules/home/wm.nix`). PAM, so one after the other: finger
-  first, password after 10s or 3 bad reads (unknown finger).
+  session (`modules/den/aspects/wm/home.nix`). PAM, so one after the
+  other: finger first, password after 10s or 3 bad reads (unknown finger).
 
 SDDM login (gnome-keyring), sudo, su and TTYs stay password only
-(`modules/nixos/fingerprint.nix`).
+(`modules/den/aspects/fingerprint`).
 
 Enroll once (stored in `/var/lib/fprint`, not in this repo); `fprintd-enroll`
 asks for the password through polkit:

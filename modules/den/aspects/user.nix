@@ -9,12 +9,12 @@
       den.batteries.define-user # home.username + home.homeDirectory derived from the home's name
       base
       development
-      docker
       editor
       gcloud
       git
       k8s
       shells
+      virtualisation
       wm
       work
     ];
