@@ -56,10 +56,14 @@
 #let rows(..items) = {
   let cells = ()
   for (i, it) in items.pos().enumerate() {
-    let (gx, nx, note) = if it.len() == 3 { it } else {
+    let (gx, nx, note) = if it.len() == 3 {
+      it
+    } else {
       (it.at(0), it.at(1), none)
     }
-    cells.push(table.cell(fill: if calc.odd(i) { rgb("#f6f8fb") } else {
+    cells.push(table.cell(fill: if calc.odd(i) {
+      rgb("#f6f8fb")
+    } else {
       white
     })[
       #if gx != none and gx != "" [#g(gx) \ ]
@@ -335,7 +339,7 @@
     (
       "guix gc",
       "nix-collect-garbage",
-      [Also runs daily at 05:00 (`--delete-older-than 60d`, see `modules/nixos/base.nix`).],
+      [Also runs daily at 05:00 (`--delete-older-than 60d`, see `modules/aspects/nix-base`).],
     ),
     (
       "guix gc -d 2m",
@@ -423,8 +427,10 @@
     inset: (x: 4pt, y: 2pt),
     g("/gnu/store"), n("/nix/store"),
     g("channels.scm"), [#n("flake.nix") inputs + #n("flake.lock")],
-    g("/etc/config.scm"), [#n("hosts/") + #n("modules/nixos/")],
-    g("home.scm"), n("modules/home/"),
+    g("/etc/config.scm"),
+    [#n("modules/den.nix") + #n("modules/aspects/") (`nixos`)],
+
+    g("home.scm"), [#n("modules/aspects/") (`homeManager`)],
     g("~/.guix-home"), n("~/.local/state/nix/profiles/home-manager"),
     g("~/.guix-profile"), n("~/.nix-profile"),
     g("/var/guix/profiles/system"), n("/nix/var/nix/profiles/system"),

@@ -60,22 +60,22 @@ The user reviews the agent's work, commits, pushes and opens the PR
 - `misc/org-daily.el`: helpers `my/daily--clean` (strip timestamps, URLs),
   `my/daily--with-file`, keybindings under `SPC n` (`D`, `T`, `O`, `o`).
 - `SPC n O` = `my/org-open-todo` (toggle TODO.org right-side popup).
-- Emacs runs as a daemon (`services.emacs`, `modules/home/emacs.nix`). The
+- Emacs runs as a daemon (`services.emacs`, `modules/aspects/editor/default.nix`). The
   "floating TODO window" is an xmonad scratchpad: alacritty running
-  `emacsclient -t` on the daemon (`files/xmonad/xmonad.hs`, `todoOrg`).
+  `emacsclient -t` on the daemon (`modules/aspects/wm/_files/xmonad/xmonad.hs`, `todoOrg`).
   It is **not** inside tmux.
 - Worktree sessions also run standalone `emacs -nw .` (workmux config), which
   load the same Doom config.
 
 ### tmux / workmux (this repo)
 
-- `files/workmux/config.yaml`: `mode: session`, windows emacs / term / pi,
+- `modules/aspects/development/_files/workmux/config.yaml`: `mode: session`, windows emacs / term / pi,
   Pi profiles under `agents:` (opus, opusfast, openai, …).
-- `files/tmux/workmux-repos.sh`: `known_repos` (label<TAB>path), prepended to
-  the menu scripts by `withRepos` in `modules/home/tmux.nix`.
-- `files/tmux/workmux-new.sh`: repo → profile → name → `workmux add -b -a
+- `modules/aspects/development/_files/tmux/workmux-repos.sh`: `known_repos` (label<TAB>path), prepended to
+  the menu scripts by `withRepos` in `modules/aspects/development/tmux.nix`.
+- `modules/aspects/development/_files/tmux/workmux-new.sh`: repo → profile → name → `workmux add -b -a
   <profile> --base <default branch> <name>`; has `default_branch()`.
-- `files/tmux/workmux-finish.sh`: prefix X actions `merge`, `approve-merge`,
+- `modules/aspects/development/_files/tmux/workmux-finish.sh`: prefix X actions `merge`, `approve-merge`,
   `local`, `remove`, `close`, … `merge`/`approve-merge` end with
   `workmux remove --force`, which kills the session **and the popup the
   script runs in**. `local` runs `workmux merge`, same effect.
