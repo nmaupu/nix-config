@@ -40,13 +40,13 @@
 - Modify `config.el` — `(load! "misc/todo-agent.el")` after `misc/org-daily.el`.
 
 This repo (shell / nix):
-- Modify `files/tmux/workmux-repos.sh` — gains `default_branch` (moved from `workmux-new.sh`).
-- Create `files/tmux/workmux-todo-lib.sh` — link file + emacsclient + `todo_offer_done` (shared by helper and finish).
-- Create `files/tmux/workmux-todo.sh` — helper: `repos`, `profiles`, `start`.
-- Modify `files/tmux/workmux-new.sh` — remove its `default_branch`.
-- Modify `files/tmux/workmux-finish.sh` — DONE offer in `merge`, `approve-merge`, `local`.
-- Modify `modules/home/tmux.nix` — `workmux-todo` package on PATH; finish built with the libs.
-- Create `files/tmux/tests/run-tests.sh` — bash test runner with PATH stubs.
+- Modify `modules/aspects/development/_files/tmux/workmux-repos.sh` — gains `default_branch` (moved from `workmux-new.sh`).
+- Create `modules/aspects/development/_files/tmux/workmux-todo-lib.sh` — link file + emacsclient + `todo_offer_done` (shared by helper and finish).
+- Create `modules/aspects/development/_files/tmux/workmux-todo.sh` — helper: `repos`, `profiles`, `start`.
+- Modify `modules/aspects/development/_files/tmux/workmux-new.sh` — remove its `default_branch`.
+- Modify `modules/aspects/development/_files/tmux/workmux-finish.sh` — DONE offer in `merge`, `approve-merge`, `local`.
+- Modify `modules/aspects/development/tmux.nix` — `workmux-todo` package on PATH; finish built with the libs.
+- Create `modules/aspects/development/_files/tmux/tests/run-tests.sh` — bash test runner with PATH stubs.
 
 ---
 
@@ -158,12 +158,12 @@ The outline line is `Context (parent tasks): A > B` for sub-tasks, empty otherwi
 ### Task 2: Shell helper `workmux-todo` + shared libs + nix wiring
 
 **Files:**
-- Modify: `files/tmux/workmux-repos.sh` (add `default_branch`, copied verbatim from `workmux-new.sh`)
-- Modify: `files/tmux/workmux-new.sh` (delete its `default_branch`; header comment unchanged)
-- Create: `files/tmux/workmux-todo-lib.sh`
-- Create: `files/tmux/workmux-todo.sh`
-- Create: `files/tmux/tests/run-tests.sh`
-- Modify: `modules/home/tmux.nix`
+- Modify: `modules/aspects/development/_files/tmux/workmux-repos.sh` (add `default_branch`, copied verbatim from `workmux-new.sh`)
+- Modify: `modules/aspects/development/_files/tmux/workmux-new.sh` (delete its `default_branch`; header comment unchanged)
+- Create: `modules/aspects/development/_files/tmux/workmux-todo-lib.sh`
+- Create: `modules/aspects/development/_files/tmux/workmux-todo.sh`
+- Create: `modules/aspects/development/_files/tmux/tests/run-tests.sh`
+- Modify: `modules/aspects/development/tmux.nix`
 
 **Interfaces:**
 - Produces (bash, `workmux-todo-lib.sh`):
@@ -175,9 +175,9 @@ The outline line is `Context (parent tasks): A > B` for sub-tasks, empty otherwi
   - `workmux-todo repos` → `known_repos` output (`label<TAB>path` lines).
   - `workmux-todo profiles` → one Pi profile per line (`yq -r '.agents | keys | .[]' "$(workmux config path)"`).
   - `workmux-todo start --repo <path> --profile <p> --name <n> --prompt-file <f> --task-id <id> --task-title <t>` → exit 0 and prints the worktree path on its last stdout line; non-zero with a one-line `workmux-todo: <reason>` on stderr otherwise. Base: `default_branch`, local branch if it exists else `origin/<base>` (as `workmux-new.sh`). If `tmux has-session` fails: `tmux new-session -d -s workmux-todo-bootstrap` before `workmux add`, `tmux kill-session -t =workmux-todo-bootstrap` after (success or failure). Runs `workmux add -b -a <p> --base <base> -P <f> <n>`, then `todo_link_write "$(workmux path <n>)" <id> <title>`.
-- Nix: `withLibs = libs: file: concatenation of libs then file`; `workmux-todo` = `writeShellApplication { name = "workmux-todo"; runtimeInputs = [ workmux git coreutils gawk tmux yq-go ]; text = withLibs [ repos todo-lib ] ../../files/tmux/workmux-todo.sh; }` added to `home.packages`. Existing `withRepos` uses become `withLibs [ repos ]`.
+- Nix: `withLibs = libs: file: concatenation of libs then file`; `workmux-todo` = `writeShellApplication { name = "workmux-todo"; runtimeInputs = [ workmux git coreutils gawk tmux yq-go ]; text = withLibs [ repos todo-lib ] ./_files/tmux/workmux-todo.sh; }` added to `home.packages`. Existing `withRepos` uses become `withLibs [ repos ]`.
 
-- [ ] **Step 1: Write the failing tests** in `files/tmux/tests/run-tests.sh` (bash, `set -euo pipefail`, no deps). It builds each script like nix does (`cat workmux-repos.sh workmux-todo-lib.sh workmux-todo.sh > $tmp/workmux-todo`, bash shebang + `set -euo pipefail` prepended), creates a temp git repo with `main`, and puts stubs first on PATH:
+- [ ] **Step 1: Write the failing tests** in `modules/aspects/development/_files/tmux/tests/run-tests.sh` (bash, `set -euo pipefail`, no deps). It builds each script like nix does (`cat workmux-repos.sh workmux-todo-lib.sh workmux-todo.sh > $tmp/workmux-todo`, bash shebang + `set -euo pipefail` prepended), creates a temp git repo with `main`, and puts stubs first on PATH:
   - `tmux` stub: appends argv to `$LOG`; `has-session` exits `$TMUX_HAS_SESSION` (default 0).
   - `workmux` stub: appends argv to `$LOG`; `add` exits `$WORKMUX_ADD_RC` (default 0) and on success does `git worktree add` of `<name>` into `$repo__worktrees/<name>`; `path <n>` prints that dir.
   - `emacsclient` stub: appends argv to `$LOG`; prints `$EMACS_OUT`, exits `$EMACS_RC`.
@@ -197,13 +197,13 @@ test_start_missing_arg         # no --task-id -> exit != 0, stderr starts with "
 test_todo_emacs_strips_quotes  # EMACS_OUT='"STRT"' -> todo_emacs prints STRT
 ```
 
-- [ ] **Step 2: Run, expect failure** — `bash files/tmux/tests/run-tests.sh`; Expected: FAIL (scripts missing).
+- [ ] **Step 2: Run, expect failure** — `bash modules/aspects/development/_files/tmux/tests/run-tests.sh`; Expected: FAIL (scripts missing).
 
 - [ ] **Step 3: Implement** the lib, the helper, the `default_branch` move and the nix wiring per the Interfaces block. `workmux-todo.sh` starts with a header comment in the style of the other scripts (usage of each subcommand, called by `misc/todo-agent.el` in the doom config).
 
 - [ ] **Step 4: Run, expect pass**
-  - `bash files/tmux/tests/run-tests.sh` → all `ok`.
-  - `shellcheck -s bash files/tmux/workmux-repos.sh files/tmux/workmux-todo-lib.sh files/tmux/workmux-todo.sh files/tmux/workmux-new.sh files/tmux/tests/run-tests.sh` → no output.
+  - `bash modules/aspects/development/_files/tmux/tests/run-tests.sh` → all `ok`.
+  - `shellcheck -s bash modules/aspects/development/_files/tmux/workmux-repos.sh modules/aspects/development/_files/tmux/workmux-todo-lib.sh modules/aspects/development/_files/tmux/workmux-todo.sh modules/aspects/development/_files/tmux/workmux-new.sh modules/aspects/development/_files/tmux/tests/run-tests.sh` → no output.
   - `nix build '.#homeConfigurations."nmaupu@nmaupu-laptop".activationPackage' --no-link` → succeeds.
 
 - [ ] **Step 5: Checkpoint** — stop; no commit.
@@ -213,10 +213,10 @@ test_todo_emacs_strips_quotes  # EMACS_OUT='"STRT"' -> todo_emacs prints STRT
 ### Task 3: DONE offer in `workmux-finish.sh`
 
 **Files:**
-- Modify: `files/tmux/workmux-todo-lib.sh` (add `todo_offer_done`)
-- Modify: `files/tmux/workmux-finish.sh`
-- Modify: `modules/home/tmux.nix` (finish: `text = withLibs [ repos todo-lib ] …/workmux-finish.sh`)
-- Modify: `files/tmux/tests/run-tests.sh`
+- Modify: `modules/aspects/development/_files/tmux/workmux-todo-lib.sh` (add `todo_offer_done`)
+- Modify: `modules/aspects/development/_files/tmux/workmux-finish.sh`
+- Modify: `modules/aspects/development/tmux.nix` (finish: `text = withLibs [ repos todo-lib ] …/workmux-finish.sh`)
+- Modify: `modules/aspects/development/_files/tmux/tests/run-tests.sh`
 
 **Interfaces:**
 - Consumes: `todo_link_read`, `todo_emacs` (Task 2); Lisp `my/todo-agent-state-by-id`, `my/todo-agent-mark-done-by-id` (Task 1).
@@ -246,11 +246,11 @@ test_offer_done_title_special_chars  # title 'a "b" $c `d`' shown verbatim in th
 
 (The `emacsclient` stub reads successive outputs from `$EMACS_OUT_FILE`, one line per call.)
 
-- [ ] **Step 2: Run, expect failure** — `bash files/tmux/tests/run-tests.sh`; Expected: the new tests FAIL.
+- [ ] **Step 2: Run, expect failure** — `bash modules/aspects/development/_files/tmux/tests/run-tests.sh`; Expected: the new tests FAIL.
 
 - [ ] **Step 3: Implement** `todo_offer_done` and the finish wiring above.
 
-- [ ] **Step 4: Run, expect pass** — the test runner (all `ok`), `shellcheck -s bash files/tmux/workmux-finish.sh files/tmux/workmux-todo-lib.sh`, and the `nix build` from Global Constraints.
+- [ ] **Step 4: Run, expect pass** — the test runner (all `ok`), `shellcheck -s bash modules/aspects/development/_files/tmux/workmux-finish.sh modules/aspects/development/_files/tmux/workmux-todo-lib.sh`, and the `nix build` from Global Constraints.
 
 - [ ] **Step 5: Checkpoint** — stop; no commit.
 

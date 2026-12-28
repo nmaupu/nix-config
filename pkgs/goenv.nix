@@ -1,5 +1,5 @@
 # goenv needs to live in a directory named "goenv" (no version in the path),
-# hence linked to ~/.local/goenv by home-manager (modules/home/dev.nix).
+# hence linked to ~/.local/goenv by home-manager (modules/aspects/development/default.nix).
 {
   lib,
   stdenvNoCC,

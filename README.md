@@ -4,18 +4,19 @@ NixOS + Home Manager configuration (flake), ported from the Guix setup in
 [guix-config](https://github.com/nmaupu/guix-config).
 
 ```
-flake.nix                 inputs (nixpkgs unstable, home-manager, disko, nixos-hardware), hosts
-hosts/nmaupu-laptop/      host: hardware, disk layout (disko)
-modules/nixos/            system: base, desktop (X11/SDDM/xmonad), audio, services, virtualisation, 1password, fingerprint
-modules/home/             user: base, shells, git, tmux, wm, emacs, dev, k8s, pi, work (toggle)
-pkgs/                     packages missing from nixpkgs (overlay)
-files/                    dotfiles linked by home-manager
+flake.nix                       inputs (nixpkgs unstable, home-manager, den, disko, nixos-hardware, ...),
+                                outputs built by den
+modules/den.nix                 den entities: host, its users, standalone home
+modules/aspects/<feature>/      den aspects: NixOS (nixos) and/or user (homeManager) config of one feature
+modules/aspects/*/_files/       dotfiles linked by home-manager, next to the aspect using them
+modules/aspects/nmaupu-laptop/  host aspect: hardware, boot, disk layout (_disko.nix), users
+pkgs/                           packages missing from nixpkgs (overlay)
 ```
 
 ## Day to day
 
 System (NixOS) and user (home-manager) are applied separately, like the old
-Guix `update-system` / `update-home`. Scripts come from `modules/home/scripts.nix`:
+Guix `update-system` / `update-home`. Scripts come from `modules/aspects/base/nix-scripts.nix`:
 
 ```bash
 update-nix       # nix flake update: bump flake.lock only, applies nothing (was update-channels)
@@ -33,16 +34,16 @@ Notes:
 - Flakes only see git-tracked files: `git add` new files before rebuilding.
 - `xmonad.hs` changes: `update-home`, then `mod+ctrl+r` to recompile and reload
   (xmonad's default `mod+q` is rebound to "view screen 1").
-- `.xsession` changes (files/xsession/init.sh, modules/home/wm.nix):
+- `.xsession` changes (modules/aspects/wm/_files/xsession/init.sh, modules/aspects/wm/home.nix):
   `update-home`, then log out/in.
 - Check without switching: `nix flake check`.
 - `guix locate` → `nix-locate bin/foo`, run without installing: `, foo`
-  (nix-index-database + comma, `modules/home/base.nix`).
+  (nix-index-database + comma, `modules/aspects/base/default.nix`).
 - Guix → Nix command cheatsheet: [docs/guix-to-nix-cheatsheet.pdf](docs/guix-to-nix-cheatsheet.pdf)
   (source `.typ` next to it, build command in its header).
 
-Work tools are enabled per host with `nmaupu.work.enable = true` in
-the `homeConfigurations` entry of `flake.nix`.
+Work tools come from the `work` aspect (`modules/aspects/work`), included
+in the user aspect (`modules/aspects/nmaupu-laptop/users.nix`).
 
 ## Fresh install
 
@@ -97,7 +98,7 @@ see [docs/MIGRATION.md](docs/MIGRATION.md).
 
    ```bash
    nix run github:nix-community/disko/latest -- --mode destroy,format,mount \
-     --argstr device /dev/sdX ./hosts/nmaupu-laptop/disko.nix
+     --argstr device /dev/sdX ./modules/aspects/nmaupu-laptop/_disko.nix
    ```
 
    To only mount an already formatted disk: `--mode mount`.
@@ -136,15 +137,16 @@ The power-button reader (Synaptics `06cb:0123`, stock libfprint) works for:
 
 - the screen lock: finger and password both work at any time, a touch
   unlocks without pressing a key. A `fprintd-verify` loop runs next to
-  xsecurelock (`files/xsession/xsecurelock-fingerprint.sh`), xsecurelock's
-  PAM service is password only.
+  xsecurelock
+  (`modules/aspects/wm/_files/xsession/xsecurelock-fingerprint.sh`),
+  xsecurelock's PAM service is password only.
 - polkit prompts, i.e. 1Password's "Unlock using system authentication"
   (Settings > Security), shown by the polkit-gnome agent started with the
-  session (`modules/home/wm.nix`). PAM, so one after the other: finger
-  first, password after 10s or 3 bad reads (unknown finger).
+  session (`modules/aspects/wm/home.nix`). PAM, so one after the
+  other: finger first, password after 10s or 3 bad reads (unknown finger).
 
 SDDM login (gnome-keyring), sudo, su and TTYs stay password only
-(`modules/nixos/fingerprint.nix`).
+(`modules/aspects/fingerprint`).
 
 Enroll once (stored in `/var/lib/fprint`, not in this repo); `fprintd-enroll`
 asks for the password through polkit:
@@ -174,9 +176,10 @@ of the app, type the password once.
   `mod+ctrl+r` recompiles `~/.config/xmonad/xmonad.hs` and restarts xmonad.
   The file is a read-only link to this repo: edit it here, then `update-home`.
 - `~/.pi/agent/settings.json` gets the pi package list merged in at activation
-  (`modules/home/pi.nix`), pi installs them on next startup.
+  (`modules/aspects/development/pi.nix`), pi installs them on next startup.
 - `~/.pi/agent/{skills,agents,prompts,extensions,mcp.json,APPEND_SYSTEM.md}`
   are read-only links to the store: skills/agents come from pinned upstream
-  sources (`pkgs/`, flake inputs) or `files/pi`, declared in
-  `modules/home/pi.nix`. Hand edits, or tools writing there (`npx skills
+  sources (`pkgs/`, flake inputs) or `modules/aspects/development/_files/pi`,
+  declared in `modules/aspects/development/pi.nix`. Hand edits, or tools
+  writing there (`npx skills
   add`, ...), fail on purpose: add the entry to `pi.nix`.

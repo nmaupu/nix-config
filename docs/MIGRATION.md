@@ -18,6 +18,14 @@ export DISK=/dev/sdb                    # the new NVMe on the USB adapter, see s
 (`sudo` keeps them in the examples below because they are expanded by your
 shell before `sudo` runs.)
 
+The `migration/` scripts used in steps 2 and 2b were removed from the repo
+once the migration was done (commit `57210f8`). To run them again, restore
+them first:
+
+```bash
+cd $NC && git checkout 57210f8~1 -- migration
+```
+
 ## 0. Identify the disk
 
 ```bash
@@ -40,7 +48,7 @@ lsblk $DISK
 cd $NC
 sudo env NIX_CONFIG="experimental-features = nix-command flakes" \
   /run/current-system/profile/bin/nix run github:nix-community/disko/latest -- \
-  --mode destroy,format,mount --argstr device $DISK ./hosts/nmaupu-laptop/disko.nix
+  --mode destroy,format,mount --argstr device $DISK ./modules/aspects/nmaupu-laptop/_disko.nix
 ```
 
 It asks for the new LUKS passphrase, then mounts everything under `/mnt`
@@ -91,7 +99,7 @@ sudo mount /dev/nixos/docker /mnt/var/lib/docker
 
 (Re-mounting later, e.g. from the ISO: `cryptsetup open ... crypt-nixos`,
 `vgchange -ay nixos`, then the `mount` block; or
-`disko --mode mount --argstr device $DISK ./hosts/nmaupu-laptop/disko.nix`.)
+`disko --mode mount --argstr device $DISK ./modules/aspects/nmaupu-laptop/_disko.nix`.)
 
 ## 2. Copy /home
 
@@ -161,7 +169,7 @@ sudo -i
 nix-shell -p git
 git clone https://github.com/nmaupu/nix-config /tmp/nc && cd /tmp/nc
 # mount only (already formatted in step 1): DISK is whatever the disk is now
-nix run github:nix-community/disko/latest -- --mode mount --argstr device /dev/sdX ./hosts/nmaupu-laptop/disko.nix
+nix run github:nix-community/disko/latest -- --mode mount --argstr device /dev/sdX ./modules/aspects/nmaupu-laptop/_disko.nix
 nixos-install --flake .#nmaupu-laptop --no-root-passwd
 nixos-enter --root /mnt -c 'passwd nmaupu'
 reboot
