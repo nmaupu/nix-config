@@ -19,11 +19,17 @@
       work
     ];
 
-    homeManager = {
+    homeManager = {pkgs, ...}: {
       # Do not change after install.
       home.stateVersion = "26.11";
+
       xdg.enable = true;
       programs.home-manager.enable = true;
+
+      home.packages = with pkgs; [
+        sops
+        vault
+      ];
     };
   };
 }
