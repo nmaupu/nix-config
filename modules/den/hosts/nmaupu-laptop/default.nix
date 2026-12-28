@@ -13,8 +13,10 @@
     includes = with den.aspects; [
       den.batteries.hostname
       audio
+      bluetooth
       fingerprint
       laptop-services
+      netdata
       networking
       onepassword
       printing

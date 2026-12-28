@@ -4,11 +4,11 @@ in {
   imports = [inputs.den.flakeModule];
 
   # Entities: what exists.
-  den.hosts.${arch}.nmaupu-laptop.users = {
-    nmaupu = {
-      syncthing = true;
-    };
+  den.hosts.${arch}.nmaupu-laptop = {
+    users.nmaupu.syncthing = true;
+    svc-fwupd = true;
   };
+
   den.homes.${arch}."nmaupu@nmaupu-laptop" = {
     pkgs = import inputs.nixpkgs {
       system = arch;
