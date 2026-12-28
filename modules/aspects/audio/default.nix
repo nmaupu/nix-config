@@ -1,4 +1,10 @@
 {
+  den.aspects.audio.includes = [
+    ({user, ...}: {
+      nixos.users.users.${user.userName}.extraGroups = ["audio"];
+    })
+  ];
+
   den.aspects.audio.nixos = {pkgs, ...}: {
     security.rtkit.enable = true;
 

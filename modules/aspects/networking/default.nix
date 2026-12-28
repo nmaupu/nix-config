@@ -1,4 +1,4 @@
-{
+{lib, ...}: {
   den.aspects.networking.nixos = {pkgs, ...}: {
     networking = {
       networkmanager = {

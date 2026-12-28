@@ -1,4 +1,12 @@
 {
+  den.aspects.laptop-services.includes = [
+    ({user, ...}: {
+      # brightnessctl (video group)
+      # sane (scanner group)
+      nixos.users.users.${user.userName}.extraGroups = ["video" "scanner"];
+    })
+  ];
+
   den.aspects.laptop-services.nixos = {pkgs, ...}: {
     programs.nm-applet.enable = true;
 

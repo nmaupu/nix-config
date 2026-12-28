@@ -5,8 +5,10 @@
       home.packages = with pkgs; [
         git-secret
         skaffold
+        sops
         temporal-cli
         terragrunt
+        vault
       ];
     };
   };

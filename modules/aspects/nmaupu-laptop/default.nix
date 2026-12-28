@@ -18,12 +18,14 @@
 
       audio
       bluetooth
+      desktop
       fingerprint
       fwupd
       laptop-services
       netdata
       networking
       onepassword
+      openvpn-client
       printing
       syncthing
       virtualisation
@@ -36,10 +38,9 @@
       pkgs,
       ...
     }: {
-      nixpkgs.overlays = [(import ../../../../pkgs)];
+      nixpkgs.overlays = [(import ../../../pkgs)];
 
       imports = [
-        ../../../nixos
         inputs.nixos-hardware.nixosModules.lenovo-thinkpad-x1-13th-gen
         inputs.disko.nixosModules.disko
         ./_disko.nix

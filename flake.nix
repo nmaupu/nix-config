@@ -45,12 +45,12 @@
     denCfg =
       (nixpkgs.lib.evalModules {
         specialArgs = {inherit inputs;};
-        modules = [(import-tree ./modules/den)];
+        modules = [(import-tree ./modules)];
       }).config;
   in {
     inherit (denCfg.flake) nixosConfigurations homeConfigurations;
 
-    # Expose custom packages: `nix build .#polybar-themes`
+    # Expose custom packages: e.g. `nix build .#polybar-themes`
     packages.${system} = let
       pkgs = import nixpkgs {
         inherit system overlays;

@@ -1,7 +1,7 @@
 {
   den.aspects.nmaupu-laptop.nixos = {pkgs, ...}: {
     boot = {
-      # Guix was on a 7.x kernel; Lunar Lake graphics/wifi want something recent.
+      # Lunar Lake graphics/wifi want something recent.
       kernelPackages = pkgs.linuxPackages_latest;
 
       initrd = {
