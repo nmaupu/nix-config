@@ -3,6 +3,11 @@
 
   flake-file = {
     description = "nmaupu's NixOS + Home Manager configuration";
+
+    # This is the default but keep it here to make things clear
+    # https://flake-file.denful.dev/guides/outputs/#the-default
+    outputs = "inputs: import ./outputs.nix inputs";
+
     formatter = pkgs: pkgs.alejandra;
 
     inputs = {
