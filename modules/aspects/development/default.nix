@@ -29,7 +29,6 @@
           android-tools
           binutils
           cmake
-          devenv
           gcc
           gnumake
           gnupg
