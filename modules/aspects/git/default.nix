@@ -1,4 +1,6 @@
 {inputs, ...}: {
+  flake-file.inputs.llm-agents.url = "github:numtide/llm-agents.nix";
+
   den.aspects.git.homeManager = {pkgs, ...}: {
     home.packages = with pkgs;
       [

@@ -4,8 +4,10 @@ NixOS + Home Manager configuration (flake), ported from the Guix setup in
 [guix-config](https://github.com/nmaupu/guix-config).
 
 ```
-flake.nix                       inputs (nixpkgs unstable, home-manager, den, disko, nixos-hardware, ...),
-                                outputs built by den
+flake.nix                       generated input manifest; do not edit by hand
+flake.lock                      pinned revisions, managed by Nix
+outputs.nix                     evaluates the modules and exposes flake outputs
+modules/flake-file.nix          shared inputs and flake-file setup
 modules/den.nix                 den entities: host, its users, standalone home
 modules/aspects/<feature>/      den aspects: NixOS (nixos) and/or user (homeManager) config of one feature
 modules/aspects/*/_files/       dotfiles linked by home-manager, next to the aspect using them
@@ -44,6 +46,23 @@ Notes:
 
 Work tools come from the `work` aspect (`modules/aspects/work`), included
 in the user aspect (`modules/aspects/nmaupu-laptop/users.nix`).
+
+## Changing flake inputs
+
+Declare shared inputs in [`modules/flake-file.nix`](modules/flake-file.nix).
+If an input belongs to a single aspect, declare it there with `flake-file.inputs`
+(see [`custom-tools`](modules/aspects/custom-tools/default.nix) for PennyVAT).
+From the repo root, after adding any new module files to Git, run:
+
+```bash
+nix run .#write-flake  # regenerate flake.nix from the module declarations
+nix flake lock        # lock new or changed inputs without bumping the rest
+nix flake check       # includes a check that flake.nix is up to date
+```
+
+Keep both `flake.nix` and `flake.lock` tracked. To bump versions without
+changing the input declarations, keep using `update-nix` (or `update-nix pennyvat`
+for just PennyVAT); no regeneration is needed.
 
 ## Fresh install
 

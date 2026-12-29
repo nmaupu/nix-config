@@ -1,4 +1,6 @@
 {inputs, ...}: {
+  flake-file.inputs.devenv.url = "github:cachix/devenv";
+
   den.aspects.devenv.nixos = {pkgs, ...}: {
     # Installing devenv system-wide
     environment.systemPackages = [

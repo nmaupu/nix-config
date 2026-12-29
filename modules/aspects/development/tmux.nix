@@ -1,4 +1,6 @@
 {inputs, ...}: {
+  flake-file.inputs.workmux.url = "github:raine/workmux";
+
   den.aspects.tmux.homeManager = {pkgs, ...}: let
     # Shared shell libs, prepended to the scripts using them:
     # - repos: known_repos + default_branch (prefix X menu, workmux-todo)
