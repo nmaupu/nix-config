@@ -24,6 +24,7 @@
 
       audio
       bluetooth
+      devenv
       fingerprint
       fwupd
       laptop-services
