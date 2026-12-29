@@ -8,6 +8,7 @@
 
       base
       container-tools
+      custom-tools
       desktop
       development
       editor
