@@ -8,7 +8,20 @@
 # Built with writeShellApplication (modules/aspects/wm/home.nix): nounset only, no
 # errexit (wait / kill return non-zero on purpose).
 
-log() { echo "xsecurelock-fingerprint: $*"; }
+log() { echo "xsecurelock-fingerprint: $(date '+%F %T') $*"; }
+
+# xss-lock -l starts us on logind's PrepareForSleep. A scan started now (it
+# D-Bus activates fprintd, which exits when idle) runs into the suspend:
+# fprintd comes up too late to take its sleep delay inhibitor, so it never
+# suspends the sensor (nor enables USB wakeup). The sensor sleeps mid-scan,
+# drops off USB on resume and fprintd's re-probe fails ("Ignoring device due
+# to initialization error"): no reader until fprintd restarts, which the retry
+# loop below prevents. Only scan once logind is no longer preparing for sleep
+# (user.slice is frozen while suspended, this resumes after the thaw).
+preparing_for_sleep() {
+  [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager PreparingForSleep 2>/dev/null)" = "b true" ]
+}
 
 # Killed by SIGTERM (finger), xsecurelock skips its clean exit and the
 # window that had the focus no longer gets keys: restore it afterwards.
@@ -29,6 +42,10 @@ fi
 set -m
 (
   while kill -0 "$locker" 2>/dev/null; do
+    if preparing_for_sleep; then
+      sleep 0.5
+      continue
+    fi
     # -f any: any enrolled finger (default: only the first enrolled one).
     # Unlock on the match line: fprintd-verify then still stops the scan
     # and releases the reader before exiting, no need to wait for that.

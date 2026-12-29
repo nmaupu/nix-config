@@ -31,6 +31,7 @@
         fprintd
         xdotool
         coreutils
+        systemd # busctl: wait for resume before scanning
       ];
       # no errexit / pipefail: wait and kill return non-zero on purpose
       bashOptions = ["nounset"];
