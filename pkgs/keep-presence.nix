@@ -8,7 +8,9 @@
 python3Packages.buildPythonApplication rec {
   pname = "keep-presence";
   version = "1.0.7";
-  format = "other";
+  # not `format = "other"`: the metadata check hook is only skipped on
+  # `pyproject = false` (there is no dist-info, the script is copied as-is)
+  pyproject = false;
 
   src = fetchFromGitHub {
     owner = "carrot69";
