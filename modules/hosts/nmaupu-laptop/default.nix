@@ -5,11 +5,15 @@
 # truth for the disk layout); disko generates fileSystems / swapDevices /
 # boot.initrd.luks from it.
 {
+  config,
   inputs,
   den,
+  lib,
   ...
 }: {
   den.aspects.nmaupu-laptop = let
+    homeVM = config.flake.homeConfigurations."nmaupu@nmaupu-laptop";
+
     # All users receive those default group on this system
     defaultGroups = {user, ...}: {
       nixos.users.users.${user.userName}.extraGroups = ["tty" "input"];
@@ -35,6 +39,36 @@
       syncthing
       virtualisation
       wm
+
+      (test-vm {
+        testUsers = ["nmaupu"];
+        extraVmAttrs = {
+          virtualisation = {
+            # The first XMonad login compiles and links the user's configuration.
+            memorySize = 4096;
+          };
+
+          # Activate home when starting
+          systemd.services.vm-home-nmaupu = {
+            description = "Activate Home Manager for nmaupu in the VM";
+            requiredBy = ["display-manager.service"];
+            before = ["display-manager.service"];
+            requires = ["nix-daemon.socket"];
+            after = ["nix-daemon.socket"];
+
+            unitConfig.RequiresMountsFor = "/home/nmaupu";
+            path = [homeVM.pkgs.nix];
+            environment.QT_QPA_PLATFORM = "offscreen";
+
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              User = "nmaupu";
+              ExecStart = "${homeVM.activationPackage}/activate";
+            };
+          };
+        };
+      })
     ];
 
     nixos = {
