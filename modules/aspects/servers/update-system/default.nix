@@ -4,7 +4,7 @@
   ...
 }: {
   # Only possible because of ../../_settings-type.nix
-  den.aspects.update-system.settings = {
+  den.aspects.servers.update-system.settings = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -24,12 +24,12 @@
     };
   };
 
-  den.aspects.update-system.nixos = {
+  den.aspects.servers.update-system.nixos = {
     pkgs,
     host,
     ...
   }: let
-    cfg = host.settings.update-system;
+    cfg = host.settings.servers.update-system;
   in {
     systemd.services.update-system = {
       description = "Auto-update NixOS system configuration";

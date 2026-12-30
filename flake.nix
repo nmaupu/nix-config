@@ -27,6 +27,10 @@
     nixos-hardware.url = "github:NixOS/nixos-hardware";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     pennyvat.url = "github:nmaupu/pennyvat";
+    sops-nix = {
+      url = "github:mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     workmux.url = "github:raine/workmux";
   };
 }

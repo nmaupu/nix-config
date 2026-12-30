@@ -1,0 +1,48 @@
+---
+keys:
+  - &test-vm age192arstrcaazdxs5797dh6c2lw94dwz3386h78nkkjfwwn8v20s7q0vu8qc
+  - &recovery age1v7ylrtteypacznfklsjwu94fgytus70vzynsjtxxgnh6dcsyp3eqfjxkrm
+  - &nas age1n8x9pwjy493xzsgdcedngajamdpwplr8777plxhehmh8e9xzcg6sr9qx9d
+  - &iot age13g6z2pd7dsywgfw80356veqsrufzhrs8urzwklza5gptkcw8t9ss32y3zt
+  - &bastion age1w3enru4wu5q4m2nuuy05q7kmr498mtgz560m7q7tgfq6t2dqrfnqun2p2t
+  - &worker1 age12y4ze3utd2ssukjyu9gls94edvhmseyad6v2mlwn0zyzxj7hgqhqrkmzth
+  - &worker2 age164rj6k40qp5q6kedz0tcethag0g4j08nf45vurf7g4nl2qp8z4vqmtzh4u
+  - &nmaupu-laptop age170gy8t4y7rx5cwmfyeht4n7zemgq5yqdd8062gaevmyp9yd9e9qqnut4kw
+
+creation_rules:
+  - path_regex: secrets/nas\.yaml$
+    key_groups:
+      - age:
+          - *test-vm
+          - *recovery
+          - *nas
+          - *nmaupu-laptop
+  - path_regex: secrets/iot\.yaml$
+    key_groups:
+      - age:
+          - *test-vm
+          - *recovery
+          - *iot
+          - *nmaupu-laptop
+  # worker1: uncomment *worker1 once the age key is known (after NixOS install)
+  - path_regex: secrets/worker1\.yaml$
+    key_groups:
+      - age:
+          - *test-vm
+          - *recovery
+          - *worker1
+          - *nmaupu-laptop
+  - path_regex: secrets/worker2\.yaml$
+    key_groups:
+      - age:
+          - *test-vm
+          - *recovery
+          - *worker2
+          - *nmaupu-laptop
+  - path_regex: secrets/bastion\.yaml$
+    key_groups:
+      - age:
+          - *test-vm
+          - *recovery
+          - *bastion
+          - *nmaupu-laptop
