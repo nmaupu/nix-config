@@ -10,6 +10,7 @@ in {
       syncthing = true;
       allowVirtualisation = true;
       allowPrinting = true;
+      allowKeyboardConfiguration = true;
     };
   };
 
