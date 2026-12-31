@@ -14,6 +14,7 @@
       editor
       gcloud
       git
+      hw-keyboard
       imaging
       k8s
       openvpn-client

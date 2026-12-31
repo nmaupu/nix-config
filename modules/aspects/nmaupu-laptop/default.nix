@@ -27,6 +27,7 @@
       devenv
       fingerprint
       fwupd
+      hw-keyboard
       laptop-services
       netdata
       networking
