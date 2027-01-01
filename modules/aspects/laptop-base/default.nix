@@ -6,7 +6,7 @@
     default = "Europe/Paris";
   };
 
-  den.aspects.nix-base = {host, ...}: {
+  den.aspects.laptop-base = {host, ...}: {
     includes = [
       ({user, ...}:
         lib.optionalAttrs user.isTrusted {

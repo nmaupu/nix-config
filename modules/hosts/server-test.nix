@@ -8,6 +8,7 @@
       den.batteries.hostname
       servers.test-vm # Include sops
 
+      servers.base
       servers.update-system
       servers.zsh
       openssh

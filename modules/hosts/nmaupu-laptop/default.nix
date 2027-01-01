@@ -24,7 +24,7 @@
       defaultGroups
 
       locales
-      nix-base
+      laptop-base
 
       audio
       bluetooth

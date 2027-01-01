@@ -339,7 +339,7 @@
     (
       "guix gc",
       "nix-collect-garbage",
-      [Also runs daily at 05:00 (`--delete-older-than 60d`, see `modules/aspects/nix-base`).],
+      [Also runs daily at 05:00 (`--delete-older-than 60d`, see `modules/aspects/laptop-base`).],
     ),
     (
       "guix gc -d 2m",

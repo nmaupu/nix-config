@@ -30,20 +30,25 @@
     ...
   }: let
     cfg = host.settings.servers.update-system;
+
+    updateSystemPkg = pkgs.writeShellScriptBin "update-system" ''
+      set -e
+      cd /root/auto-home
+      ${pkgs.git}/bin/git fetch --all
+      ${pkgs.git}/bin/git reset --hard origin/master
+      ${pkgs.nixos-rebuild}/bin/nixos-rebuild switch --flake ./nix#${host.hostName}
+    '';
   in {
+    environment.systemPackages = [updateSystemPkg];
+
     systemd.services.update-system = {
       description = "Auto-update NixOS system configuration";
       serviceConfig = {
         Type = "oneshot";
         User = "root";
-        Environment = "PATH=${pkgs.git}/bin:${pkgs.nixos-rebuild}/bin:${pkgs.curl}/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin";
+        Environment = "PATH=/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin";
       };
-      script = ''
-        cd /root/auto-home
-        ${pkgs.git}/bin/git fetch --all
-        ${pkgs.git}/bin/git reset --hard origin/master
-        ${pkgs.nixos-rebuild}/bin/nixos-rebuild switch --flake ./nix#${host.hostName}
-      '';
+      script = "${updateSystemPkg}/bin/update-system";
     };
 
     systemd.timers.update-system = lib.mkIf cfg.enable {
