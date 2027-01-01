@@ -13,14 +13,12 @@ creation_rules:
   - path_regex: secrets/nas\.yaml$
     key_groups:
       - age:
-          - *test-vm
           - *recovery
           - *nas
           - *nmaupu-laptop
   - path_regex: secrets/iot\.yaml$
     key_groups:
       - age:
-          - *test-vm
           - *recovery
           - *iot
           - *nmaupu-laptop
@@ -28,21 +26,24 @@ creation_rules:
   - path_regex: secrets/worker1\.yaml$
     key_groups:
       - age:
-          - *test-vm
           - *recovery
           - *worker1
           - *nmaupu-laptop
   - path_regex: secrets/worker2\.yaml$
     key_groups:
       - age:
-          - *test-vm
           - *recovery
           - *worker2
           - *nmaupu-laptop
   - path_regex: secrets/bastion\.yaml$
     key_groups:
       - age:
-          - *test-vm
           - *recovery
           - *bastion
+          - *nmaupu-laptop
+  - path_regex: secrets/test-vm\.yaml$
+    key_groups:
+      - age:
+          - *test-vm
+          - *recovery
           - *nmaupu-laptop

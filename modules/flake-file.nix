@@ -18,11 +18,6 @@
         inputs.nixpkgs.follows = "nixpkgs";
       };
 
-      sops-nix = {
-        url = "github:mic92/sops-nix";
-        inputs.nixpkgs.follows = "nixpkgs";
-      };
-
       # Declarative disk layout (LUKS2 > LVM). Only acts when `disko` is run
       # explicitly, see README.
       disko = {

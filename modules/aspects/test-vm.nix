@@ -42,6 +42,16 @@
       # Disable timers and service calling external APIs
       systemd.services.hc-heartbeat.enable = false;
       systemd.timers.hc-heartbeat.enable = false;
+
+      boot.initrd.availableKernelModules = ["qemu_fw_cfg"];
+
+      sops = {
+        useSystemdActivation = true;
+        age = {
+          keyFile = "/run/credentials/@system/sops-age";
+          sshKeyPaths = lib.mkForce [];
+        };
+      };
     };
   };
 }
