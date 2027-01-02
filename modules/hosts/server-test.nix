@@ -22,7 +22,8 @@
     };
   };
 
-  # Host config is not available in settings
+  # Host 'config' (parameter) cannot be available in settings directly
+  # Override directly in aspect if 'config' is needed
   den.hosts.x86_64-linux.server-test.settings = let
     testVmSopsFile = ../../secrets/test-vm.yaml;
   in {
@@ -31,13 +32,20 @@
     };
 
     servers.k3s = {
-      sops.file = testVmSopsFile;
+      sops = {
+        file = testVmSopsFile;
+        secretKey = "k3s_cluster_token";
+      };
       role = "server";
       nodeLabels = ["role=nas"];
       disabledComponents = ["traefik" "servicelb" "local-storage"];
     };
 
-    tailscale.sops.file = testVmSopsFile;
+    # Tailscale is disabled explicitely in test-vm.nix
+    tailscale.sops = {
+      file = testVmSopsFile;
+      secretKey = "tailscale_auth_key";
+    };
   };
 
   # This is a usage example

@@ -46,6 +46,8 @@
           virtualisation = {
             # The first XMonad login compiles and links the user's configuration.
             memorySize = 4096;
+            cores = 4;
+            diskSize = 8192;
           };
 
           # Activate home when starting

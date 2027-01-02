@@ -1,25 +1,12 @@
-{lib, ...}: {
-  den.aspects.tailscale.settings = {
-    sops = lib.mkOption {
-      description = "SOPS source for the tailscale auth key.";
-      default = {};
-      type = lib.types.submodule {
-        options = {
-          file = lib.mkOption {
-            type = lib.types.nullOr lib.types.path;
-            default = null;
-            description = "Path to the encrypted SOPS file. Null means no SOPS-managed token.";
-          };
-
-          authKeyName = lib.mkOption {
-            type = lib.types.str;
-            default = "tailscale_auth_key";
-            description = "Name of the auth key entry in the SOPS file.";
-          };
-        };
-      };
-    };
-  };
+{
+  den,
+  lib,
+  ...
+}: let
+  sopsSettings = import ../_sops-settings.nix {inherit lib;};
+in {
+  # Settings will later be available under host.settings.tailscale.sops
+  den.aspects.tailscale.settings.sops = sopsSettings.option;
 
   den.aspects.tailscale.nixos = {
     host,
@@ -27,19 +14,23 @@
     ...
   }: let
     cfg = host.settings.tailscale;
-  in {
-    sops.secrets.${cfg.sops.authKeyName}.sopsFile = cfg.sops.file;
+  in
+    lib.mkMerge [
+      (sopsSettings.mkConfig
+        {
+          inherit config;
+          settings = host.settings.tailscale.sops;
+          target = ["services" "tailscale" "authKeyFile"];
+        })
+      {
+        services.tailscale.enable = lib.mkDefault true;
 
-    services.tailscale = {
-      enable = lib.mkDefault true;
-      authKeyFile = lib.mkIf (cfg.sops.file != null) config.sops.secrets.${cfg.sops.authKeyName}.path;
-    };
-
-    networking.firewall = {
-      enable = true;
-      trustedInterfaces = ["tailscale0"];
-      allowedTCPPorts = [22];
-      allowedUDPPorts = [config.services.tailscale.port];
-    };
-  };
+        networking.firewall = {
+          enable = lib.mkDefault true;
+          trustedInterfaces = ["tailscale0"];
+          allowedTCPPorts = [22];
+          allowedUDPPorts = [config.services.tailscale.port];
+        };
+      }
+    ];
 }

@@ -45,10 +45,10 @@ in {
       meta.description = "Regenerate flake.nix from the module declarations";
     };
 
-    # Run test-vm VM
-    # A private key sops file has to be given
+    # Run test-vm VM.
+    # A private key file (sops) has to be given.
     # This key is local and should be added in .sops.yaml in order for the VM
-    # to be able to decrypt secrets inside the VM
+    # to be able to decrypt secrets inside the VM!
     test-vm = {
       type = "app";
       meta.description = "Run a test VM";

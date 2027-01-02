@@ -46,6 +46,12 @@
 
       boot.initrd.availableKernelModules = ["qemu_fw_cfg"];
 
+      virtualisation = {
+        cores = 4;
+        memorySize = 4096;
+        diskSize = 8192;
+      };
+
       sops = {
         useSystemdActivation = true;
         age = {
