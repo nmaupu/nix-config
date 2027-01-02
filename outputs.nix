@@ -72,8 +72,10 @@ in {
           trap 'rm -rf -- "$tmpdir"' EXIT
           export NIX_DISK_IMAGE="$tmpdir/$hostname.qcow2"
 
+          # -echr 0x1d -> ctrl+] for the qemu escape key
           nix run ".#$hostname-vm" -- \
             -fw_cfg "name=opt/io.systemd.credentials/sops-age,file=$sopsFile" \
+            -echr 0x1d \
             "$@"
         '';
       });
