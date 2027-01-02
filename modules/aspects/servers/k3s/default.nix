@@ -17,10 +17,24 @@
       description = "For agent nodes: URL of the k3s server (e.g. https://192.168.12.8:6443)";
     };
 
-    tokenFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.path;
-      default = null;
-      description = "Path to file containing the cluster join token (sops-managed). Required for agents; recommended for server to ensure a stable token.";
+    sops = lib.mkOption {
+      description = "SOPS source for the K3s cluster token.";
+      default = {};
+      type = lib.types.submodule {
+        options = {
+          file = lib.mkOption {
+            type = lib.types.nullOr lib.types.path;
+            default = null;
+            description = "Path to the encrypted SOPS file. Null means no SOPS-managed token.";
+          };
+
+          tokenName = lib.mkOption {
+            type = lib.types.str;
+            default = "k3s_cluster_token";
+            description = "Name of the token entry in the SOPS file.";
+          };
+        };
+      };
     };
 
     nodeLabels = lib.mkOption {
@@ -56,11 +70,13 @@
   }: let
     cfg = host.settings.servers.k3s;
   in {
+    sops.secrets.${cfg.sops.tokenName}.sopsFile = cfg.sops.file;
+
     services.k3s = {
       enable = true;
       role = cfg.role;
       serverAddr = lib.mkIf (cfg.role == "agent") cfg.serverUrl;
-      tokenFile = lib.mkIf (cfg.tokenFile != null) cfg.tokenFile;
+      tokenFile = lib.mkIf (cfg.sops.file != null) config.sops.secrets.${cfg.sops.tokenName}.path;
       extraFlags = toString (
         (lib.optionals (cfg.role == "server")
           (["--embedded-registry"]

@@ -42,6 +42,7 @@
       # Disable timers and service calling external APIs
       systemd.services.hc-heartbeat.enable = false;
       systemd.timers.hc-heartbeat.enable = false;
+      services.tailscale.enable = false;
 
       boot.initrd.availableKernelModules = ["qemu_fw_cfg"];
 
