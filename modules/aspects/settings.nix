@@ -5,7 +5,7 @@
 }: {
   # See https://den.denful.dev/guides/aspect-settings/
   # This is global and provide a way to configure "settings" in aspects
-  # See servers/system-update for an example
+  # See servers/update-system for an example
   den.reservedKeys = ["settings"];
   den.schema.host.imports = [
     {

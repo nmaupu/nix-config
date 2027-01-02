@@ -71,7 +71,7 @@
       '';
     };
 
-    systemd.timers.hc-heartbeat = {
+    systemd.timers.hc-heartbeat = lib.mkIf (cfg.hcPingUUID != "") {
       description = "Heartbeat ping to healthchecks.io every 10 minutes";
       wantedBy = ["timers.target"];
       timerConfig = {

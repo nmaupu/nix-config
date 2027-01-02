@@ -29,6 +29,7 @@
   in {
     servers.update-system = {
       onCalendar = "*-*-* 03:15:00";
+      # hcPingUUID = ...;
     };
 
     servers.k3s = {
